@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js & TypeScript cache
+.next/
+out/
+build/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Local isolated PostgreSQL data
+.pgdata/
+
+# Testing
+coverage/
+playwright-report/
+test-results/
+
+# OS & logs
+*.log
+.DS_Store
+Thumbs.db

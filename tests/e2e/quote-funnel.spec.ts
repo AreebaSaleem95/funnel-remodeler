@@ -1,0 +1,87 @@
+import { expect, test } from "@playwright/test";
+
+const ADMIN_EMAIL =
+  process.env.SEED_ADMIN_EMAIL || "admin@oaklinekitchenbath.example.com";
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "OaklineDemoAdmin2026!";
+
+test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E", () => {
+  test("TEST 1–8 E2E: landing page -> quote submission -> thank-you -> admin login -> simulate Day 1 -> book & suppress", async ({
+    page,
+  }) => {
+    const uniqueSuffix = Date.now();
+    const testEmail = `e2e.homeowner.${uniqueSuffix}@example.com`;
+
+    // 1. Open landing page and verify brand, images, and sections
+    await page.goto("/");
+    await expect(page.getByText("Oakline Kitchen & Bath").first()).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Spaces built with clear scopes/i }),
+    ).toBeVisible();
+
+    // Verify all renovation images load cleanly when scrolled into view
+    const images = page.locator("img");
+    const imgCount = await images.count();
+    expect(imgCount).toBeGreaterThanOrEqual(4);
+    for (let i = 0; i < imgCount; i += 1) {
+      const img = images.nth(i);
+      await img.scrollIntoViewIfNeeded();
+      await expect
+        .poll(async () => img.evaluate((el: HTMLImageElement) => (el.complete ? el.naturalWidth : 0)))
+        .toBeGreaterThan(0);
+    }
+
+    // 2. Fill and submit the quote request form
+    await page.fill("#fullName", "Taylor Anderson");
+    await page.fill("#email", testEmail);
+    await page.fill("#phone", "(512) 555-0166");
+    await page.fill("#zipCode", "78704");
+    await page.selectOption("#projectType", "kitchen");
+    await page.selectOption("#propertyType", "single_family");
+    await page.selectOption("#budget", "$30,000–$50,000");
+    await page.selectOption("#projectTimeline", "1_3_months");
+    await page.fill(
+      "#projectDescription",
+      "Full kitchen renovation with white oak cabinetry, quartz island, and updated lighting.",
+    );
+
+    await page.getByRole("button", { name: "Get Your Free Quote" }).click();
+
+    // 3. Verify thank-you redirect, reference ID, and booking CTA
+    await page.waitForURL(/\/thank-you\?leadId=/);
+    await expect(page.getByText(/Thank you, Taylor/i)).toBeVisible();
+    await expect(page.getByText(/Reference ID:/i)).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Book Your Free Consultation" }),
+    ).toBeVisible();
+
+    // 4. Open lead details via Admin Demo link -> sign in as admin
+    await page.getByRole("link", { name: "Inspect Lead in Admin Demo" }).click();
+    await expect(page.getByRole("heading", { name: "Admin Dashboard Sign In" })).toBeVisible();
+    await page.fill("#admin-email", ADMIN_EMAIL);
+    await page.fill("#admin-password", ADMIN_PASSWORD);
+    await page.getByRole("button", { name: "Sign In" }).click();
+
+    // 5. Verify lead details, emails logged, and Day 1/3/7 schedule
+    await expect(page.getByRole("heading", { name: /Taylor Anderson/i })).toBeVisible();
+    await expect(page.getByText("Day 1 Follow-Up").first()).toBeVisible();
+    await expect(page.getByText("Day 3 Follow-Up").first()).toBeVisible();
+    await expect(page.getByText(/Day 7 Follow-Up\s+pending/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /customer confirmation/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /owner notification/i })).toBeVisible();
+
+    // 6. Trigger Demo Day 1 Follow-Up immediately
+    await page.getByRole("button", { name: "Demo: Trigger Day 1" }).click();
+    await expect(page.getByText(/Day 1 follow-up simulated and logged/i)).toBeVisible();
+
+    // 7. Mark lead as Booked -> verify remaining Day 3 & Day 7 follow-ups are cancelled
+    await page.getByRole("button", { name: "Mark as Booked" }).click();
+    await expect(
+      page.getByText(/Lead marked as Booked\. 2 pending follow-up\(s\) cancelled automatically\./i),
+    ).toBeVisible();
+
+    // 8. Verify Admin Overview dashboard shows KPIs and the booked lead
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { name: "Quote Funnel Dashboard" })).toBeVisible();
+    await expect(page.getByText(testEmail)).toBeVisible();
+  });
+});

@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #faf9f6;
+  --bg-surface: #ffffff;
+  --ink-primary: #1c2321;
+  --ink-secondary: #4b5563;
+  --brand-green: #2f4f46;
+  --brand-green-dark: #233c35;
+  --brand-green-soft: #eef3f1;
+  --border-stone: #e5e4df;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
