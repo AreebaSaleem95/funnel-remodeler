@@ -1,8 +1,21 @@
+import fs from "fs";
+import path from "path";
 import { expect, test } from "@playwright/test";
 
-const ADMIN_EMAIL =
-  process.env.SEED_ADMIN_EMAIL || "admin@oaklinekitchenbath.example.com";
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "OaklineDemoAdmin2026!";
+function readLocalEnvVar(key: string): string {
+  if (process.env[key]) return process.env[key]!;
+  const envPath = path.resolve(process.cwd(), ".env");
+  if (!fs.existsSync(envPath)) return "";
+  for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    if (line.startsWith(`${key}=`)) {
+      return line.slice(key.length + 1).trim();
+    }
+  }
+  return "";
+}
+
+const ADMIN_EMAIL = readLocalEnvVar("SEED_ADMIN_EMAIL");
+const ADMIN_PASSWORD = readLocalEnvVar("SEED_ADMIN_PASSWORD");
 
 test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E", () => {
   test("TEST 1–8 E2E: landing page -> quote submission -> thank-you -> admin login -> simulate Day 1 -> book & suppress", async ({

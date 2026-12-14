@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../lib/auth/session";
+import { isPlaceholderValue } from "../lib/config";
 import {
   renderCustomerConfirmationEmail,
   renderFollowUpDay1Email,
@@ -15,8 +16,19 @@ const prisma = new PrismaClient();
 
 async function main() {
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
-  const adminEmail = (process.env.SEED_ADMIN_EMAIL || "admin@oaklinekitchenbath.example.com").toLowerCase();
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || "OaklineDemoAdmin2026!";
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || "").trim().toLowerCase();
+  const adminPassword = (process.env.SEED_ADMIN_PASSWORD || "").trim();
+
+  if (!adminEmail || !adminEmail.includes("@")) {
+    throw new Error(
+      "SEED_ADMIN_EMAIL must be set in your environment before seeding the first admin account.",
+    );
+  }
+  if (adminPassword.length < 12 || isPlaceholderValue(adminPassword)) {
+    throw new Error(
+      "SEED_ADMIN_PASSWORD must be a non-placeholder password of at least 12 characters in your environment.",
+    );
+  }
 
   const tenant = await prisma.tenant.upsert({
     where: { slug: "oakline-kitchen-bath" },
