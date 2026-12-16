@@ -12,6 +12,8 @@ import {
   verifyPassword,
   verifySessionToken,
 } from "@/lib/auth/session";
+import fs from "fs";
+import path from "path";
 import { verifyWebhookSignature } from "@/lib/booking";
 import { canSendLiveEmails, isValidProductionSecret, validateProductionEnv } from "@/lib/config";
 import { checkRateLimit, resetRateLimits } from "@/lib/rate-limit";
@@ -304,5 +306,21 @@ describe("Security Primitives (Passwords, Sessions, Webhooks, Rate Limiting)", (
       ...integrationDefaults,
     });
     expect(issues.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("configures vercel.json with a daily cron schedule compatible with Vercel Free plan", () => {
+    const vercelConfig = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), "vercel.json"), "utf8"),
+    ) as { crons?: Array<{ path: string; schedule: string }> };
+
+    expect(vercelConfig.crons).toHaveLength(1);
+    expect(vercelConfig.crons?.[0].path).toBe("/api/cron/follow-ups");
+    const [minute, hour, dayOfMonth, month, dayOfWeek] =
+      vercelConfig.crons![0].schedule.trim().split(/\s+/);
+    expect(minute).toMatch(/^\d+$/);
+    expect(hour).toMatch(/^\d+$/);
+    expect(dayOfMonth).toBe("*");
+    expect(month).toBe("*");
+    expect(dayOfWeek).toBe("*");
   });
 });

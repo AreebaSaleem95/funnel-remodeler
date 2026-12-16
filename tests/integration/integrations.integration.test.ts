@@ -545,4 +545,31 @@ describe("Integrations & Follow-Up Toggle PostgreSQL Integration Tests", () => {
       resetAndSeedDemoTenant({ db: testDb, tenant: prodTenant }),
     ).rejects.toThrow("Refusing to reset a non-demo tenant.");
   });
+
+  it("defaults newly created client tenants and their leads to isDemo=false", async () => {
+    const { transport } = createMockEmailTransport();
+    const newClient = await testDb.tenant.create({
+      data: {
+        name: "Apex Kitchen Craft",
+        slug: "apex-kitchen-craft",
+        ownerEmail: "owner@apexkitchencraft.example.com",
+        bookingUrl: "https://cal.com/apex-kitchen/consult",
+        senderEmail: "Apex Kitchen Craft <quotes@apexkitchencraft.example.com>",
+      },
+    });
+
+    expect(newClient.isDemo).toBe(false);
+
+    const created = await createQuoteLead({
+      db: testDb,
+      tenant: newClient,
+      transport,
+      input: makeQuoteInput({ fullName: "Real Client Lead", email: "real.lead@example.com" }),
+    });
+
+    expect(created.lead.isDemo).toBe(false);
+    await expect(
+      resetAndSeedDemoTenant({ db: testDb, tenant: newClient }),
+    ).rejects.toThrow("Refusing to reset a non-demo tenant.");
+  });
 });

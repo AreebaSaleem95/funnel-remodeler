@@ -67,9 +67,14 @@ DATABASE_URL="$DIRECT_DATABASE_URL" npx prisma migrate status
 1. Connect the repository directory (`oakline-quote-funnel`) to a Vercel project using the **Next.js** framework preset (Node.js 20+ / 22+).
 2. Confirm Build Command: `npm run build` (`prisma generate && next build`).
 3. Add all Production Environment Variables from Section 1 with `EMAIL_LIVE_SENDING=false` initially.
-4. Confirm `vercel.json` is active:
-   - Cron schedule: `*/15 * * * *` → `GET /api/cron/follow-ups` (`maxDuration: 60`, `dynamic: "force-dynamic"`).
-   - Note: On Vercel Hobby plans, cron frequency is limited to once per day; **Vercel Pro** (or an external authenticated scheduler calling `POST /api/cron/follow-ups` with `Authorization: Bearer $CRON_SECRET`) is required for every-15-minute follow-up execution.
+4. Confirm `vercel.json` & 15-minute external scheduler (`cron-job.org`):
+   - `vercel.json` runs a **daily** safety cron (`0 9 * * *`) → `GET /api/cron/follow-ups` (`maxDuration: 60`, `dynamic: "force-dynamic"`), compatible with the **Vercel Free (Hobby) plan**.
+   - For **every-15-minute** execution on Vercel Free, configure a free [cron-job.org](https://cron-job.org) job:
+     - **URL:** `https://<your-domain>/api/cron/follow-ups`
+     - **Method:** `GET` or `POST`
+     - **Schedule:** Every 15 minutes (`*/15 * * * *`)
+     - **Custom Header:** `Authorization: Bearer <CRON_SECRET>`
+   - Verify `cron-job.org` receives HTTP `200` with `{ "success": true, "stats": ..., "deliveryStats": ... }`.
 5. Deploy to Preview first, verify smoke tests, then promote to Production.
 
 ---

@@ -20,7 +20,7 @@ export default async function AdminOverviewPage() {
   return (
     <AdminShell
       tenantName={tenant?.name || "Oakline Kitchen & Bath"}
-      isDemo={tenant?.isDemo ?? true}
+      isDemo={tenant?.isDemo ?? false}
       userEmail={session.email}
     >
       <div className="mb-6">

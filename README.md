@@ -140,8 +140,15 @@ npm run test:e2e
 
 1. **Resend Setup:** Verify your sending domain in Resend (SPF/DKIM/DMARC), set `RESEND_API_KEY`, `EMAIL_FROM`, and set `EMAIL_LIVE_SENDING=true` only after explicit approval and test-recipient verification.
 2. **Cal.com Setup:** Set `BOOKING_URL` to your Cal.com event link, configure a Cal.com webhook pointing to `https://<your-domain>/api/webhooks/booking` subscribed to `BOOKING_CREATED`, `BOOKING_RESCHEDULED`, and `BOOKING_CANCELLED`, and set `BOOKING_WEBHOOK_SECRET` to match the Cal.com signing secret.
-3. **Vercel Cron (`vercel.json`):** Configured to call `/api/cron/follow-ups` every 15 minutes (`*/15 * * * *`). Set `CRON_SECRET` in Vercel Environment Variables; Vercel automatically sends `Authorization: Bearer <CRON_SECRET>`.
-4. **Database Migrations in Production:** Run `npx prisma migrate deploy` against your production PostgreSQL database before promoting the deployment (never run `migrate dev` or `seed` blindly against production data).
+3. **Vercel Cron (`vercel.json`) + `cron-job.org` (Free-Tier 15-Min Schedule):**
+   - `vercel.json` is configured with a **daily** backup schedule (`0 9 * * *`) so it deploys cleanly on the **Vercel Free (Hobby) plan**.
+   - For **every-15-minute** follow-up & integration retry execution on Vercel Free, create a free job on [cron-job.org](https://cron-job.org):
+     - **URL:** `https://<your-domain>/api/cron/follow-ups`
+     - **Method:** `GET` (or `POST`)
+     - **Schedule:** Every 15 minutes (`*/15 * * * *`)
+     - **Request Header:** `Authorization: Bearer <YOUR_CRON_SECRET>`
+   - Set `CRON_SECRET` (≥ 16 chars) in Vercel Environment Variables; unauthenticated calls return `401 Unauthorized`.
+4. **Database Migrations in Production:** Run `npx prisma migrate deploy` against your production PostgreSQL database before promoting the deployment (never run `migrate dev` or `seed` blindly against production data). New client tenants default strictly to `isDemo = false`.
 
 ---
 
