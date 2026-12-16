@@ -135,4 +135,57 @@ test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E", () => {
       page.getByRole("heading", { name: "Demo Zapier Catch Hook Inspector" }),
     ).toBeVisible();
   });
+
+  test("Version 2 (/v2): editorial scroll story, finish switcher, security headers, and live quote submission", async ({
+    page,
+  }) => {
+    const resp = await page.goto("/v2");
+    expect(resp?.status()).toBe(200);
+
+    // Verify hardened HTTP security headers
+    const headers = resp?.headers() ?? {};
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["content-security-policy"]).toContain("default-src 'self'");
+    expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(headers["x-powered-by"]).toBeUndefined();
+
+    // Verify V2 hero & finish switcher
+    await expect(page.getByRole("heading", { name: /A kitchen\s*of your own\./i })).toBeVisible();
+
+    // Click "Midnight" finish card in "One room. Four ways to live in it."
+    const midnightCard = page.getByRole("button", { name: /See the kitchen in midnight/i });
+    await midnightCard.scrollIntoViewIfNeeded();
+    await midnightCard.click();
+    await expect(page.getByRole("radio", { name: "Midnight" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    // Verify critical V2 WebP images load cleanly
+    const v2HeroImg = page.locator('img[src="/v2/img/k1-empty-2400.webp"]');
+    await expect
+      .poll(async () =>
+        v2HeroImg.evaluate((el: HTMLImageElement) => (el.complete ? el.naturalWidth : 0)),
+      )
+      .toBeGreaterThan(0);
+
+    // Submit quote request via Version 2 form -> wired to POST /api/leads -> redirects to /thank-you
+    const uniqueSuffix = Date.now();
+    await page.fill("#v2-fullName", "Evelyn Brooks");
+    await page.fill("#v2-phone", "(512) 555-0196");
+    await page.fill("#v2-email", `e2e.v2.${uniqueSuffix}@example.com`);
+    await page.fill("#v2-zipCode", "78704");
+    await page.selectOption("#v2-projectType", "kitchen");
+    await page.selectOption("#v2-budget", "$30,000–$50,000");
+    await page.selectOption("#v2-projectTimeline", "1_3_months");
+    await page.fill(
+      "#v2-projectDescription",
+      "Midnight navy kitchen cabinetry with honed travertine island and warm recessed LED lighting.",
+    );
+
+    await page.getByRole("button", { name: "Request my free estimate" }).click();
+    await page.waitForURL(/\/thank-you\?leadId=/);
+    await expect(page.getByText(/Thank you, Evelyn/i)).toBeVisible();
+  });
 });

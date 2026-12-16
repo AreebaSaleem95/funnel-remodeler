@@ -43,6 +43,9 @@ export function SiteHeader({ tenant }: SiteHeaderProps) {
           <Link href="/#faq" className="transition hover:text-[#2F4F46]">
             FAQ
           </Link>
+          <Link href="/v2" className="font-semibold text-[#2F4F46] transition hover:opacity-80">
+            Version 2
+          </Link>
           <Link href="/admin" className="text-[#5C6662] transition hover:text-[#1C2321]">
             Admin Portal
           </Link>

@@ -87,7 +87,10 @@ export function AdminShell({
               </Link>
             )}
             <Link href="/" className="text-[#4B5563] hover:text-[#1C2321]">
-              Public Funnel
+              Funnel V1
+            </Link>
+            <Link href="/v2" className="text-[#4B5563] hover:text-[#1C2321]">
+              Funnel V2
             </Link>
             <span className="hidden text-xs text-[#6B7280] sm:inline">{userEmail}</span>
             <button

@@ -110,7 +110,8 @@ npm run db:seed
 npm run dev
 ```
 
-- Landing page: `http://localhost:3000`
+- Landing page (Version 1): `http://localhost:3000`
+- Editorial Scroll-Storytelling Showcase (Version 2): `http://localhost:3000/v2`
 - Dedicated quote form: `http://localhost:3000/quote`
 - Admin dashboard: `http://localhost:3000/admin` (sign in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`)
 - Health check: `http://localhost:3000/api/health`

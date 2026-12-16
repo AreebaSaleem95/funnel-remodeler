@@ -22,8 +22,8 @@ export default async function ThankYouPage(props: {
         accentColor: "#1F2937",
         bookingUrl: "https://cal.com/oakline-kitchen-bath/design-consultation",
         phone: "(512) 555-0194",
-        serviceArea: "Greater Austin & Central Texas (Demo Service Area)",
-        isDemo: true,
+        serviceArea: "Greater Austin & Central Texas",
+        isDemo: false,
       };
 
   const firstName = (searchParams.name || "there").trim().split(/\s+/)[0] || "there";
