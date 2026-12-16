@@ -38,7 +38,11 @@ export default async function QuotePage() {
           </p>
         </div>
 
-        <QuoteRequestForm tenantSlug={tenant.slug} primaryColor={tenant.primaryColor} />
+        <QuoteRequestForm
+          tenantSlug={tenant.slug}
+          primaryColor={tenant.primaryColor}
+          isDemo={tenant.isDemo}
+        />
       </main>
       <SiteFooter tenant={tenant} />
     </div>

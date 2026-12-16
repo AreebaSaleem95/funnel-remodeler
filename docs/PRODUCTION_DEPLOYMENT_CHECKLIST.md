@@ -25,6 +25,11 @@ Configure all variables in Vercel **Project Settings → Environment Variables**
 | `OWNER_NOTIFICATION_EMAIL` | Yes | Contractor inbox for instant new-lead alerts |
 | `SEED_ADMIN_EMAIL` | Seed only | Admin email for initial tenant bootstrap (remove/rotate after provisioning) |
 | `SEED_ADMIN_PASSWORD` | Seed only | Strong unique password (≥ 16 chars; PBKDF2-hashed in `admin_users`) |
+| `INTERNAL_ALERT_EMAIL` | Recommended | Eta Logics ops email notified automatically when Google Sheets or Webhook deliveries fail |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | For Sheets | Shared Eta Logics Google Service Account JSON (raw or base64; never exposed to client bundle) |
+| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | Alt Sheets | Service account email (if not supplying `GOOGLE_SERVICE_ACCOUNT_JSON`) |
+| `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` | Alt Sheets | Service account PEM private key (if not supplying `GOOGLE_SERVICE_ACCOUNT_JSON`) |
+| `OAKLINE_DEMO_SPREADSHEET_ID` | Demo only | Optional dedicated demo Google Sheet ID shared with the Eta Logics service account |
 
 ---
 

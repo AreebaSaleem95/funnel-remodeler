@@ -27,6 +27,9 @@ export async function GET(
       bookings: {
         orderBy: { createdAt: "desc" },
       },
+      integrationDeliveries: {
+        orderBy: { createdAt: "desc" },
+      },
       activityLogs: {
         orderBy: { createdAt: "desc" },
       },

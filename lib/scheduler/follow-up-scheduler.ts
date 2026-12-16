@@ -32,6 +32,7 @@ export interface SchedulerBatchResult {
   suppressedBooked: number;
   suppressedUnsubscribed: number;
   suppressedInactiveTenant: number;
+  suppressedFollowUpDisabled: number;
   deferredQuietHours: number;
   duplicateSkipped: number;
   recoveredStale: number;
@@ -190,6 +191,55 @@ export async function suppressPendingFollowUps(params: {
   return updated.count;
 }
 
+export async function suppressTenantPendingFollowUps(params: {
+  db?: PrismaClient | Prisma.TransactionClient;
+  tenantId: string;
+  actorId?: string | null;
+}): Promise<number> {
+  const db = params.db ?? prisma;
+  const pendingRows = await db.scheduledFollowUp.findMany({
+    where: {
+      tenantId: params.tenantId,
+      status: { in: ["pending", "processing"] },
+    },
+    select: { id: true, leadId: true },
+  });
+
+  if (pendingRows.length === 0) return 0;
+
+  const leadIds = [...new Set(pendingRows.map((r) => r.leadId))];
+  const updated = await db.scheduledFollowUp.updateMany({
+    where: {
+      tenantId: params.tenantId,
+      status: { in: ["pending", "processing"] },
+    },
+    data: {
+      status: "suppressed",
+      errorMessage: "Tenant follow-up emails disabled",
+    },
+  });
+
+  await db.lead.updateMany({
+    where: {
+      tenantId: params.tenantId,
+      id: { in: leadIds },
+      followUpStatus: { in: ["pending", "in_progress"] },
+    },
+    data: { followUpStatus: "suppressed" },
+  });
+
+  await db.activityLog.create({
+    data: {
+      tenantId: params.tenantId,
+      actorId: params.actorId ?? null,
+      action: "tenant_follow_ups_disabled",
+      description: `Follow-up emails switched OFF; ${updated.count} pending marketing follow-up job(s) suppressed.`,
+    },
+  });
+
+  return updated.count;
+}
+
 export async function processDueFollowUps(options?: {
   db?: PrismaClient;
   transport?: EmailTransport;
@@ -211,6 +261,7 @@ export async function processDueFollowUps(options?: {
     suppressedBooked: 0,
     suppressedUnsubscribed: 0,
     suppressedInactiveTenant: 0,
+    suppressedFollowUpDisabled: 0,
     deferredQuietHours: 0,
     duplicateSkipped: 0,
     recoveredStale: 0,
@@ -304,13 +355,22 @@ export async function processDueFollowUps(options?: {
 
     const { lead, tenant } = job;
 
-    // 1. Re-check active tenant
+    // 1. Re-check active tenant & per-tenant follow-up email toggle
     if (!tenant.isActive) {
       await db.scheduledFollowUp.update({
         where: { id: job.id },
         data: { status: "suppressed", errorMessage: "Tenant inactive" },
       });
       result.suppressedInactiveTenant += 1;
+      continue;
+    }
+
+    if (!tenant.followUpEmailsEnabled) {
+      await db.scheduledFollowUp.update({
+        where: { id: job.id },
+        data: { status: "suppressed", errorMessage: "Tenant follow-up emails disabled" },
+      });
+      result.suppressedFollowUpDisabled += 1;
       continue;
     }
 

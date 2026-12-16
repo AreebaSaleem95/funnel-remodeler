@@ -51,6 +51,7 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
 
   beforeEach(async () => {
     // Clean isolated test database between test cases
+    await testDb.integrationDelivery.deleteMany();
     await testDb.activityLog.deleteMany();
     await testDb.booking.deleteMany();
     await testDb.emailLog.deleteMany();

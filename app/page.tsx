@@ -440,7 +440,11 @@ export default async function HomePage() {
             </div>
 
             <div className="lg:col-span-7">
-              <QuoteRequestForm tenantSlug={tenant.slug} primaryColor={tenant.primaryColor} />
+              <QuoteRequestForm
+                tenantSlug={tenant.slug}
+                primaryColor={tenant.primaryColor}
+                isDemo={tenant.isDemo}
+              />
             </div>
           </div>
         </section>

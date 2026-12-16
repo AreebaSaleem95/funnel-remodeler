@@ -63,6 +63,17 @@ interface LeadDetailData {
     bookedAt: string | null;
     notes: string | null;
   }>;
+  integrationDeliveries: Array<{
+    id: string;
+    destinationType: string;
+    status: string;
+    attempts: number;
+    maxAttempts: number;
+    httpStatus: number | null;
+    externalReference: string | null;
+    errorMessage: string | null;
+    succeededAt: string | null;
+  }>;
   activityLogs: Array<{
     id: string;
     action: string;
@@ -344,6 +355,45 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                 Mark Cancelled
               </button>
             </div>
+          </section>
+
+          {/* Integration Deliveries */}
+          <section className="rounded-lg border border-[#E5E4DF] bg-white p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-[#2F4F46]">
+                Integration Deliveries
+              </h2>
+              <Link href="/admin/settings" className="text-xs font-medium text-[#2F4F46] hover:underline">
+                Manage Routing
+              </Link>
+            </div>
+            {!lead.integrationDeliveries || lead.integrationDeliveries.length === 0 ? (
+              <p className="mt-3 text-xs text-[#6B7280]">No outbound deliveries logged yet.</p>
+            ) : (
+              <ul className="mt-3 space-y-2.5 text-xs">
+                {lead.integrationDeliveries.map((d) => (
+                  <li
+                    key={d.id}
+                    className="flex items-start justify-between gap-2 rounded border border-[#F0EFEA] bg-[#FAF9F6] p-2.5"
+                  >
+                    <div>
+                      <p className="font-semibold capitalize text-[#1C2321]">
+                        {d.destinationType.replace("_", " ")}
+                      </p>
+                      <p className="text-[#6B7280]">
+                        Attempts: {d.attempts}/{d.maxAttempts}
+                        {d.httpStatus ? ` • HTTP ${d.httpStatus}` : ""}
+                        {d.externalReference ? ` • ${d.externalReference}` : ""}
+                      </p>
+                      {d.errorMessage && <p className="mt-0.5 text-red-700">{d.errorMessage}</p>}
+                    </div>
+                    <span className="rounded border border-[#E5E4DF] bg-white px-2 py-0.5 text-[10px] font-semibold uppercase text-[#374151]">
+                      {d.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           {/* Activity History */}

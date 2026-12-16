@@ -1,12 +1,21 @@
 import crypto from "crypto";
-import type { Lead, PrismaClient, ScheduledFollowUp, Tenant } from "@prisma/client";
-import {
-  renderCustomerConfirmationEmail,
-  renderOwnerNotificationEmail,
-} from "@/emails/templates";
+import type {
+  IntegrationDelivery,
+  Lead,
+  PrismaClient,
+  ScheduledFollowUp,
+  Tenant,
+} from "@prisma/client";
+import { renderCustomerConfirmationEmail } from "@/emails/templates";
 import { getAppConfig } from "@/lib/config";
 import { prisma } from "@/lib/db";
 import { sendAndLogEmail, type SendAndLogEmailOutcome } from "@/lib/email/service";
+import {
+  enqueueLeadDeliveries,
+  processPendingDeliveries,
+  type DeliveryBatchResult,
+  type DeliveryExecutors,
+} from "@/lib/integrations/delivery-service";
 import type { EmailTransport } from "@/lib/resend";
 import { scheduleFollowUpsForLead } from "@/lib/scheduler/follow-up-scheduler";
 import { normalizeUsPhone, type QuoteRequestInput } from "@/lib/validation";
@@ -15,6 +24,8 @@ export interface CreateLeadResult {
   lead: Lead;
   duplicate: boolean;
   scheduledFollowUps: ScheduledFollowUp[];
+  deliveries: IntegrationDelivery[];
+  deliveryBatch?: DeliveryBatchResult;
   customerEmail?: SendAndLogEmailOutcome;
   ownerEmail?: SendAndLogEmailOutcome;
 }
@@ -24,6 +35,7 @@ const DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 export async function createQuoteLead(params: {
   db?: PrismaClient;
   transport?: EmailTransport;
+  executors?: DeliveryExecutors;
   tenant: Tenant;
   input: QuoteRequestInput;
   now?: Date;
@@ -48,20 +60,29 @@ export async function createQuoteLead(params: {
   });
 
   if (recentDuplicate) {
-    const existingFollowUps = await db.scheduledFollowUp.findMany({
-      where: { tenantId: tenant.id, leadId: recentDuplicate.id },
-      orderBy: { sequenceDay: "asc" },
-    });
+    const [existingFollowUps, existingDeliveries] = await Promise.all([
+      db.scheduledFollowUp.findMany({
+        where: { tenantId: tenant.id, leadId: recentDuplicate.id },
+        orderBy: { sequenceDay: "asc" },
+      }),
+      db.integrationDelivery.findMany({
+        where: { tenantId: tenant.id, leadId: recentDuplicate.id },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
     return {
       lead: recentDuplicate,
       duplicate: true,
       scheduledFollowUps: existingFollowUps,
+      deliveries: existingDeliveries,
     };
   }
 
-  // Persist lead + Day 1, 3, 7 scheduled follow-ups (only when marketing emailConsent is true) + activity atomically
+  // Persist lead + durable delivery jobs + Day 1/3/7 follow-ups (only when consent & tenant toggle are ON) atomically
   const hasMarketingConsent = input.emailConsent ?? true;
-  const { lead, scheduledFollowUps } = await db.$transaction(async (tx) => {
+  const shouldScheduleFollowUps = hasMarketingConsent && tenant.followUpEmailsEnabled;
+
+  const { lead, scheduledFollowUps, deliveries } = await db.$transaction(async (tx) => {
     const createdLead = await tx.lead.create({
       data: {
         tenantId: tenant.id,
@@ -75,7 +96,7 @@ export async function createQuoteLead(params: {
         projectTimeline: input.projectTimeline,
         projectDescription: input.projectDescription,
         bookingStatus: "not_booked",
-        followUpStatus: hasMarketingConsent ? "pending" : "suppressed",
+        followUpStatus: shouldScheduleFollowUps ? "pending" : "suppressed",
         emailConsent: hasMarketingConsent,
         unsubscribeToken: crypto.randomBytes(24).toString("hex"),
         landingPageUrl: input.landingPageUrl || null,
@@ -88,28 +109,40 @@ export async function createQuoteLead(params: {
       },
     });
 
-    const schedules = hasMarketingConsent
+    const schedules = shouldScheduleFollowUps
       ? await scheduleFollowUpsForLead(tx, createdLead, tenant)
       : [];
+
+    const queuedDeliveries = await enqueueLeadDeliveries(tx, createdLead, tenant);
+
+    const followUpNote = shouldScheduleFollowUps
+      ? "Day 1, 3, and 7 follow-ups scheduled."
+      : !tenant.followUpEmailsEnabled
+        ? "Marketing follow-ups skipped (tenant follow-up toggle OFF)."
+        : "Marketing follow-ups skipped (no email consent).";
 
     await tx.activityLog.create({
       data: {
         tenantId: tenant.id,
         leadId: createdLead.id,
         action: "lead_created",
-        description: hasMarketingConsent
-          ? `New ${createdLead.projectType} quote request submitted by ${createdLead.fullName} (${createdLead.budget}). Day 1, 3, and 7 follow-ups scheduled.`
-          : `New ${createdLead.projectType} quote request submitted by ${createdLead.fullName} (${createdLead.budget}). Marketing follow-ups skipped (no email consent).`,
+        description: `New ${createdLead.projectType} quote request submitted by ${createdLead.fullName} (${createdLead.budget}). ${followUpNote}`,
         metadataJson: JSON.stringify({
           zipCode: createdLead.zipCode,
           budget: createdLead.budget,
           utmSource: createdLead.utmSource,
           emailConsent: hasMarketingConsent,
+          followUpEmailsEnabled: tenant.followUpEmailsEnabled,
+          destinations: queuedDeliveries.map((d) => d.destinationType),
         }),
       },
     });
 
-    return { lead: createdLead, scheduledFollowUps: schedules };
+    return {
+      lead: createdLead,
+      scheduledFollowUps: schedules,
+      deliveries: queuedDeliveries,
+    };
   });
 
   const brand = {
@@ -137,18 +170,16 @@ export async function createQuoteLead(params: {
     adminLeadUrl: `${config.appUrl}/admin/leads/${lead.id}`,
   };
 
-  // Trigger Email A (Customer Confirmation) & Email B (Owner Notification).
-  // Failures are caught and logged — a saved lead is NEVER lost if Resend fails.
-  const confirmRendered = renderCustomerConfirmationEmail(brand, leadCtx);
-  const ownerRendered = renderOwnerNotificationEmail(brand, leadCtx);
+  const effectiveEmailTransport = params.executors?.emailTransport ?? params.transport;
 
+  // 1. Trigger Email A (Customer Confirmation — transactional). Failure NEVER loses the saved lead.
+  const confirmRendered = renderCustomerConfirmationEmail(brand, leadCtx);
   let customerEmail: SendAndLogEmailOutcome | undefined;
-  let ownerEmail: SendAndLogEmailOutcome | undefined;
 
   try {
     customerEmail = await sendAndLogEmail({
       db,
-      transport: params.transport,
+      transport: effectiveEmailTransport,
       tenantId: tenant.id,
       leadId: lead.id,
       emailType: "customer_confirmation",
@@ -165,30 +196,56 @@ export async function createQuoteLead(params: {
     console.error("[leads] Unexpected customer confirmation email error:", err);
   }
 
+  // 2. Process durable lead deliveries (owner_email ALWAYS + google_sheets / webhook if enabled).
+  // Each destination runs independently; failures are logged, retried, and alerted without losing the lead.
+  let deliveryBatch: DeliveryBatchResult | undefined;
   try {
-    ownerEmail = await sendAndLogEmail({
+    deliveryBatch = await processPendingDeliveries({
       db,
-      transport: params.transport,
+      tenantId: tenant.id,
+      leadId: lead.id,
+      now,
+      executors: {
+        ...params.executors,
+        emailTransport: effectiveEmailTransport,
+      },
+    });
+  } catch (err) {
+    console.error("[leads] Unexpected integration delivery error:", err);
+  }
+
+  const latestOwnerLog = await db.emailLog.findFirst({
+    where: {
       tenantId: tenant.id,
       leadId: lead.id,
       emailType: "owner_notification",
-      category: "transactional",
-      from: tenant.senderEmail,
-      to: tenant.ownerEmail,
-      subject: ownerRendered.subject,
-      html: ownerRendered.html,
-      text: ownerRendered.text,
-      idempotencyKey: `owner_notify:${tenant.id}:${lead.id}`,
-      now,
-    });
-  } catch (err) {
-    console.error("[leads] Unexpected owner notification email error:", err);
-  }
+      recipient: tenant.ownerEmail,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const ownerEmail: SendAndLogEmailOutcome | undefined = latestOwnerLog
+    ? {
+        success: latestOwnerLog.status === "sent" || latestOwnerLog.status === "simulated_sent",
+        duplicateSkipped: false,
+        simulated: latestOwnerLog.status === "simulated_sent",
+        emailLogId: latestOwnerLog.id,
+        providerMessageId: latestOwnerLog.providerMessageId,
+        errorMessage: latestOwnerLog.errorMessage ?? undefined,
+      }
+    : undefined;
+
+  const updatedDeliveries = await db.integrationDelivery.findMany({
+    where: { tenantId: tenant.id, leadId: lead.id },
+    orderBy: { createdAt: "asc" },
+  });
 
   return {
     lead,
     duplicate: false,
     scheduledFollowUps,
+    deliveries: updatedDeliveries.length > 0 ? updatedDeliveries : deliveries,
+    deliveryBatch,
     customerEmail,
     ownerEmail,
   };

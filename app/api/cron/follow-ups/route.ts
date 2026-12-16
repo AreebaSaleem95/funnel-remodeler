@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getAppConfig, isValidProductionSecret } from "@/lib/config";
+import { processPendingDeliveries } from "@/lib/integrations/delivery-service";
 import { processDueFollowUps } from "@/lib/scheduler/follow-up-scheduler";
 
 export const dynamic = "force-dynamic";
@@ -28,11 +29,15 @@ async function handleCron(request: Request) {
   const batchSize = Number.isNaN(rawBatch) ? 25 : Math.min(Math.max(rawBatch, 1), 100);
 
   try {
-    const stats = await processDueFollowUps({ batchSize });
+    const [stats, deliveryStats] = await Promise.all([
+      processDueFollowUps({ batchSize }),
+      processPendingDeliveries({ batchSize }),
+    ]);
     return NextResponse.json({
       success: true,
       executedAt: new Date().toISOString(),
       stats,
+      deliveryStats,
     });
   } catch (err) {
     console.error("[cron/follow-ups] Execution failed:", err);

@@ -69,15 +69,25 @@ export default async function ThankYouPage(props: {
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <a
-              href={bookingUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-md px-5 py-3 text-sm font-semibold text-white transition hover:opacity-95"
-              style={{ backgroundColor: tenant.primaryColor }}
-            >
-              Book Your Free Consultation
-            </a>
+            {tenant.isDemo && leadId ? (
+              <Link
+                href={`/demo-booking?leadId=${encodeURIComponent(leadId)}&name=${encodeURIComponent(firstName)}`}
+                className="rounded-md px-5 py-3 text-sm font-semibold text-white transition hover:opacity-95"
+                style={{ backgroundColor: tenant.primaryColor }}
+              >
+                Book Your Free Consultation
+              </Link>
+            ) : (
+              <a
+                href={bookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-md px-5 py-3 text-sm font-semibold text-white transition hover:opacity-95"
+                style={{ backgroundColor: tenant.primaryColor }}
+              >
+                Book Your Free Consultation
+              </a>
+            )}
             <Link
               href="/"
               className="rounded-md border border-[#D4D4CE] bg-white px-5 py-3 text-sm font-semibold text-[#1C2321] transition hover:bg-[#FAF9F6]"

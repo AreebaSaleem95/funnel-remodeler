@@ -248,6 +248,13 @@ describe("Security Primitives (Passwords, Sessions, Webhooks, Rate Limiting)", (
     expect(isValidProductionSecret("replace_with_32_char_random_cron_secret", 16)).toBe(false);
     expect(isValidProductionSecret("a".repeat(32), 32)).toBe(true);
 
+    const integrationDefaults = {
+      internalAlertEmail: "",
+      googleServiceAccountJson: "",
+      googleServiceAccountEmail: "",
+      googleServiceAccountPrivateKey: "",
+    };
+
     expect(
       canSendLiveEmails({
         appUrl: "https://oakline.example.com",
@@ -261,6 +268,7 @@ describe("Security Primitives (Passwords, Sessions, Webhooks, Rate Limiting)", (
         cronSecret: "c".repeat(32),
         sessionSecret: "s".repeat(64),
         isProduction: true,
+        ...integrationDefaults,
       }),
     ).toBe(false);
 
@@ -277,6 +285,7 @@ describe("Security Primitives (Passwords, Sessions, Webhooks, Rate Limiting)", (
         cronSecret: "c".repeat(32),
         sessionSecret: "s".repeat(64),
         isProduction: true,
+        ...integrationDefaults,
       }),
     ).toBe(true);
 
@@ -292,6 +301,7 @@ describe("Security Primitives (Passwords, Sessions, Webhooks, Rate Limiting)", (
       cronSecret: "short",
       sessionSecret: "local-development-session-secret-change-in-production-64chars",
       isProduction: true,
+      ...integrationDefaults,
     });
     expect(issues.length).toBeGreaterThanOrEqual(5);
   });

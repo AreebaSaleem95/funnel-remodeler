@@ -9,6 +9,10 @@ export interface AppConfig {
   bookingWebhookSecret: string;
   cronSecret: string;
   sessionSecret: string;
+  internalAlertEmail: string;
+  googleServiceAccountJson: string;
+  googleServiceAccountEmail: string;
+  googleServiceAccountPrivateKey: string;
   isProduction: boolean;
 }
 
@@ -52,6 +56,11 @@ export function getAppConfig(): AppConfig {
     bookingWebhookSecret: (process.env.BOOKING_WEBHOOK_SECRET || "").trim(),
     cronSecret: (process.env.CRON_SECRET || "").trim(),
     sessionSecret: (process.env.SESSION_SECRET || "").trim() || DEFAULT_DEV_SESSION_SECRET,
+    internalAlertEmail:
+      (process.env.INTERNAL_ALERT_EMAIL || "ops-alerts@etalogics.example.com").trim(),
+    googleServiceAccountJson: (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || "").trim(),
+    googleServiceAccountEmail: (process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || "").trim(),
+    googleServiceAccountPrivateKey: (process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY || "").trim(),
     isProduction,
   };
 }

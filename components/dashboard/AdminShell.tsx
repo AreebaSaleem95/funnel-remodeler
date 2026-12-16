@@ -64,6 +64,28 @@ export function AdminShell({
             >
               Leads
             </Link>
+            <Link
+              href="/admin/settings"
+              className={
+                pathname.startsWith("/admin/settings")
+                  ? "text-[#2F4F46] underline underline-offset-4"
+                  : "text-[#4B5563] hover:text-[#1C2321]"
+              }
+            >
+              Integrations
+            </Link>
+            {isDemo && (
+              <Link
+                href="/admin/demo"
+                className={
+                  pathname.startsWith("/admin/demo")
+                    ? "text-[#2F4F46] underline underline-offset-4"
+                    : "text-amber-800 hover:text-amber-950"
+                }
+              >
+                Demo Studio
+              </Link>
+            )}
             <Link href="/" className="text-[#4B5563] hover:text-[#1C2321]">
               Public Funnel
             </Link>

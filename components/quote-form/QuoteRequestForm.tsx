@@ -15,7 +15,44 @@ import {
 interface QuoteRequestFormProps {
   tenantSlug: string;
   primaryColor?: string;
+  isDemo?: boolean;
 }
+
+const DEMO_SAMPLE_PROFILES = [
+  {
+    fullName: "Olivia Reynolds",
+    phone: "(512) 555-0192",
+    zipCode: "78704",
+    projectType: "kitchen" as const,
+    propertyType: "single_family" as const,
+    budget: "$30,000–$50,000" as const,
+    projectTimeline: "1_3_months" as const,
+    projectDescription:
+      "[DEMO] Full kitchen renovation with white oak island cabinetry, quartz counters, and under-cabinet lighting.",
+  },
+  {
+    fullName: "Nathaniel Brooks",
+    phone: "(512) 555-0147",
+    zipCode: "78731",
+    projectType: "bathroom" as const,
+    propertyType: "single_family" as const,
+    budget: "$15,000–$30,000" as const,
+    projectTimeline: "immediately" as const,
+    projectDescription:
+      "[DEMO] Primary bathroom walk-in glass shower, heated porcelain tile floor, and custom double vanity.",
+  },
+  {
+    fullName: "Elena Morales",
+    phone: "(512) 555-0168",
+    zipCode: "78745",
+    projectType: "both" as const,
+    propertyType: "townhouse" as const,
+    budget: "$50,000+" as const,
+    projectTimeline: "3_6_months" as const,
+    projectDescription:
+      "[DEMO] Open-concept kitchen remodel plus upstairs guest bath modernization with new tile and fixtures.",
+  },
+];
 
 interface FieldErrors {
   [key: string]: string[] | undefined;
@@ -24,8 +61,10 @@ interface FieldErrors {
 export function QuoteRequestForm({
   tenantSlug,
   primaryColor = "#2F4F46",
+  isDemo = false,
 }: QuoteRequestFormProps) {
   const router = useRouter();
+  const [sampleIndex, setSampleIndex] = useState(0);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -129,6 +168,24 @@ export function QuoteRequestForm({
     }
   }
 
+  function handleFillDemoSample() {
+    const sample = DEMO_SAMPLE_PROFILES[sampleIndex % DEMO_SAMPLE_PROFILES.length];
+    const stamp = String(Date.now()).slice(-5);
+    setFullName(sample.fullName);
+    setEmail(`${sample.fullName.toLowerCase().replace(/\s+/g, ".")}.demo.${stamp}@example.com`);
+    setPhone(sample.phone);
+    setZipCode(sample.zipCode);
+    setProjectType(sample.projectType);
+    setPropertyType(sample.propertyType);
+    setBudget(sample.budget);
+    setProjectTimeline(sample.projectTimeline);
+    setProjectDescription(sample.projectDescription);
+    setEmailConsent(true);
+    setFieldErrors({});
+    setGeneralError(null);
+    setSampleIndex((i) => i + 1);
+  }
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -136,13 +193,24 @@ export function QuoteRequestForm({
       className="rounded-xl border border-[#E5E4DF] bg-white p-6 shadow-sm sm:p-8"
       aria-label="Remodeling quote request form"
     >
-      <div className="mb-6">
-        <h3 className="text-xl font-semibold tracking-tight text-[#1C2321]">
-          Request Your Free Remodeling Quote
-        </h3>
-        <p className="mt-1.5 text-sm text-[#5C6662]">
-          Tell us about your kitchen or bathroom project. You will receive an immediate confirmation email with a link to book a consultation.
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-xl font-semibold tracking-tight text-[#1C2321]">
+            Request Your Free Remodeling Quote
+          </h3>
+          <p className="mt-1.5 text-sm text-[#5C6662]">
+            Tell us about your kitchen or bathroom project. You will receive an immediate confirmation email with a link to book a consultation.
+          </p>
+        </div>
+        {isDemo && (
+          <button
+            type="button"
+            onClick={handleFillDemoSample}
+            className="shrink-0 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-950 transition hover:bg-amber-100"
+          >
+            Demo: Fill Sample Homeowner
+          </button>
+        )}
       </div>
 
       {generalError && (

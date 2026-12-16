@@ -96,5 +96,43 @@ test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E", () => {
     await page.getByRole("link", { name: "Overview" }).click();
     await expect(page.getByRole("heading", { name: "Quote Funnel Dashboard" })).toBeVisible();
     await expect(page.getByText(testEmail)).toBeVisible();
+
+    // 9. Verify Admin Integrations settings page (Google Sheets, Webhook, Follow-Up Toggle, Delivery Monitoring)
+    await page.getByRole("link", { name: "Integrations" }).click();
+    await expect(page.getByRole("heading", { name: "Integrations & Lead Routing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /1\. Google Sheets Integration/i })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /2\. Configurable Outbound Webhook/i }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /3\. Follow-Up Emails/i })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Integration Delivery Monitoring" }),
+    ).toBeVisible();
+    await expect(page.getByText(/owner email/i).first()).toBeVisible();
+
+    // Toggle Follow-Up Emails OFF -> Save -> Toggle back ON -> Save cleanly
+    const followUpCheckbox = page.locator("#followUpEmailsEnabled");
+    await expect(followUpCheckbox).toBeChecked();
+    await followUpCheckbox.uncheck();
+    await page.getByRole("button", { name: "Save Integration Settings" }).click();
+    await expect(page.getByText(/Integration and routing settings saved\./i)).toBeVisible();
+    await expect(followUpCheckbox).not.toBeChecked();
+
+    await followUpCheckbox.check();
+    await page.getByRole("button", { name: "Save Integration Settings" }).click();
+    await expect(page.getByText(/Integration and routing settings saved\./i)).toBeVisible();
+    await expect(followUpCheckbox).toBeChecked();
+
+    // 10. Verify Manager Demo Studio (Live Demo Google Sheet & Demo Zapier Webhook Inspector)
+    await page.getByRole("link", { name: "Demo Studio", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: /Manager Demo Studio & Live API Inspector/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Oakline Kitchen & Bath — Demo Leads Sheet/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Demo Zapier Catch Hook Inspector" }),
+    ).toBeVisible();
   });
 });
