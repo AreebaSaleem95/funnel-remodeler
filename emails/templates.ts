@@ -370,3 +370,131 @@ export function renderFollowUpEmailByDay(
   if (sequenceDay === 3) return renderFollowUpDay3Email(brand, lead);
   return renderFollowUpDay7Email(brand, lead);
 }
+
+function formatVisitDateTime(date: Date, timezone = "America/Chicago"): string {
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(date);
+  } catch {
+    return date.toUTCString();
+  }
+}
+
+export function renderVisitConfirmationEmail(
+  brand: TenantEmailBrand,
+  lead: LeadEmailContext,
+  visitScheduledAt: Date,
+  timezone = "America/Chicago",
+): EmailRenderResult {
+  const firstName = extractFirstName(lead.fullName);
+  const projectLabel = formatLabel(PROJECT_TYPE_LABELS, lead.projectType);
+  const whenText = formatVisitDateTime(visitScheduledAt, timezone);
+  const subject = `Your Free In-Home Design Visit is Confirmed — ${brand.name}`;
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;">Hi ${escapeHtml(firstName)},</p>
+    <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;">
+      Your <strong>free in-home design visit</strong> with ${escapeHtml(brand.name)} is confirmed. We&apos;re looking forward to walking through your ${escapeHtml(projectLabel.toLowerCase())} project with you.
+    </p>
+    <div style="background:#F8FAF9;border:1px solid #DCE5E1;border-radius:6px;padding:16px;margin:0 0 18px 0;">
+      <p style="margin:0 0 6px 0;font-size:14px;"><strong>Scheduled Time:</strong> ${escapeHtml(whenText)}</p>
+      <p style="margin:0 0 6px 0;font-size:14px;"><strong>Project:</strong> ${escapeHtml(projectLabel)}</p>
+      <p style="margin:0;font-size:14px;"><strong>ZIP Code:</strong> ${escapeHtml(lead.zipCode)}</p>
+    </div>
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#374151;">
+      We&apos;ll send you a quick reminder <strong>24 hours</strong> and <strong>2 hours</strong> before we arrive. Need to adjust your time? Just reply to this email or call us at <strong>${escapeHtml(brand.phone)}</strong>.
+    </p>
+    <p style="margin:0;font-size:14px;line-height:1.6;color:#4B5563;">
+      See you soon,<br />The ${escapeHtml(brand.name)} Team
+    </p>`;
+
+  return {
+    subject,
+    html: wrapEmailLayout({
+      brand,
+      preheader: `Confirmed: your free in-home design visit on ${whenText}.`,
+      title: "Your Free In-Home Design Visit is Confirmed",
+      bodyHtml,
+    }),
+    text: `Hi ${firstName},\n\nYour free in-home design visit with ${brand.name} is confirmed for ${whenText}.\nProject: ${projectLabel} (ZIP ${lead.zipCode})\n\nWe'll send reminders 24 hours and 2 hours before the visit. Need to reschedule? Call ${brand.phone}.\n\n— ${brand.name}`,
+  };
+}
+
+export function renderVisitReminder24hEmail(
+  brand: TenantEmailBrand,
+  lead: LeadEmailContext,
+  visitScheduledAt: Date,
+  timezone = "America/Chicago",
+): EmailRenderResult {
+  const firstName = extractFirstName(lead.fullName);
+  const projectLabel = formatLabel(PROJECT_TYPE_LABELS, lead.projectType);
+  const whenText = formatVisitDateTime(visitScheduledAt, timezone);
+  const subject = `Reminder: Your Free In-Home Design Visit Tomorrow — ${brand.name}`;
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;">Hi ${escapeHtml(firstName)},</p>
+    <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;">
+      Just a friendly reminder that your <strong>free in-home design visit</strong> for your ${escapeHtml(projectLabel.toLowerCase())} project is coming up in about 24 hours:
+    </p>
+    <div style="background:#F8FAF9;border:1px solid #DCE5E1;border-radius:6px;padding:16px;margin:0 0 18px 0;">
+      <p style="margin:0;font-size:14px;"><strong>Appointment:</strong> ${escapeHtml(whenText)}</p>
+    </div>
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#374151;">
+      Feel free to jot down any inspiration photos or must-have items beforehand. If anything comes up, call us at <strong>${escapeHtml(brand.phone)}</strong>.
+    </p>
+    <p style="margin:0;font-size:14px;line-height:1.6;color:#4B5563;">
+      See you tomorrow,<br />The ${escapeHtml(brand.name)} Team
+    </p>`;
+
+  return {
+    subject,
+    html: wrapEmailLayout({
+      brand,
+      preheader: `Reminder: Your free in-home design visit is scheduled for ${whenText}.`,
+      title: "24-Hour Design Visit Reminder",
+      bodyHtml,
+    }),
+    text: `Hi ${firstName},\n\nFriendly reminder: your free in-home design visit with ${brand.name} is tomorrow (${whenText}). Need to adjust? Call ${brand.phone}.\n\n— ${brand.name}`,
+  };
+}
+
+export function renderVisitReminder2hEmail(
+  brand: TenantEmailBrand,
+  lead: LeadEmailContext,
+  visitScheduledAt: Date,
+  timezone = "America/Chicago",
+): EmailRenderResult {
+  const firstName = extractFirstName(lead.fullName);
+  const whenText = formatVisitDateTime(visitScheduledAt, timezone);
+  const subject = `See You in 2 Hours: Free In-Home Design Visit — ${brand.name}`;
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;">Hi ${escapeHtml(firstName)},</p>
+    <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;">
+      We&apos;re looking forward to seeing you in about <strong>2 hours</strong> for your free in-home design visit (${escapeHtml(whenText)}).
+    </p>
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#374151;">
+      If you need to reach our project designer before arrival, call or text <strong>${escapeHtml(brand.phone)}</strong>.
+    </p>
+    <p style="margin:0;font-size:14px;line-height:1.6;color:#4B5563;">
+      See you shortly,<br />The ${escapeHtml(brand.name)} Team
+    </p>`;
+
+  return {
+    subject,
+    html: wrapEmailLayout({
+      brand,
+      preheader: `See you in ~2 hours for your free in-home design visit.`,
+      title: "2-Hour Design Visit Reminder",
+      bodyHtml,
+    }),
+    text: `Hi ${firstName},\n\nWe're looking forward to seeing you in about 2 hours for your free in-home design visit (${whenText}). Questions? Call ${brand.phone}.\n\n— ${brand.name}`,
+  };
+}

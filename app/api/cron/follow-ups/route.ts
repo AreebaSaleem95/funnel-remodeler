@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getAppConfig, isValidProductionSecret } from "@/lib/config";
 import { processPendingDeliveries } from "@/lib/integrations/delivery-service";
 import { processDueFollowUps } from "@/lib/scheduler/follow-up-scheduler";
+import { processDueVisitReminders } from "@/lib/scheduler/visit-reminders";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -29,15 +30,17 @@ async function handleCron(request: Request) {
   const batchSize = Number.isNaN(rawBatch) ? 25 : Math.min(Math.max(rawBatch, 1), 100);
 
   try {
-    const [stats, deliveryStats] = await Promise.all([
+    const [stats, deliveryStats, visitReminderStats] = await Promise.all([
       processDueFollowUps({ batchSize }),
       processPendingDeliveries({ batchSize }),
+      processDueVisitReminders({ batchSize }),
     ]);
     return NextResponse.json({
       success: true,
       executedAt: new Date().toISOString(),
       stats,
       deliveryStats,
+      visitReminderStats,
     });
   } catch (err) {
     console.error("[cron/follow-ups] Execution failed:", err);

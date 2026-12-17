@@ -44,6 +44,7 @@ model Tenant {
   activityLogs          ActivityLog[]
   adminUsers            AdminUser[]
   integrationDeliveries IntegrationDelivery[]
+  visitReminders        VisitReminder[]
 
   @@map("tenants")
 }
@@ -80,6 +81,7 @@ model Lead {
   bookings              Booking[]
   activityLogs          ActivityLog[]
   integrationDeliveries IntegrationDelivery[]
+  visitReminders        VisitReminder[]
 
   @@index([tenantId, createdAt])
   @@index([tenantId, bookingStatus])
@@ -145,16 +147,46 @@ model Booking {
   externalBookingId String?   @unique @map("external_booking_id")
   status            String    @default("booked")
   bookedAt          DateTime? @map("booked_at")
+  visitScheduledAt  DateTime? @map("visit_scheduled_at")
   cancelledAt       DateTime? @map("cancelled_at")
   notes             String?
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead           Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  visitReminders VisitReminder[]
 
   @@index([tenantId, leadId])
   @@map("bookings")
+}
+
+model VisitReminder {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  leadId         String    @map("lead_id")
+  bookingId      String    @map("booking_id")
+  reminderType   String    @map("reminder_type") // visit_reminder_24h | visit_reminder_2h
+  channel        String    @default("email")     // email now; sms only after carrier approval
+  scheduledAt    DateTime  @map("scheduled_at")
+  status         String    @default("pending")   // pending | processing | sent | cancelled | failed
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(3) @map("max_attempts")
+  lastAttemptAt  DateTime? @map("last_attempt_at")
+  sentAt         DateTime? @map("sent_at")
+  errorMessage   String?   @map("error_message")
+  idempotencyKey String    @unique @map("idempotency_key")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead    Lead    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, reminderType])
+  @@index([status, scheduledAt])
+  @@index([tenantId, leadId])
+  @@map("visit_reminders")
 }
 
 model ActivityLog {

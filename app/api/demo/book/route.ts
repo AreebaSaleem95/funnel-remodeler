@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 const demoBookSchema = z.object({
   leadId: z.string().trim().min(5),
   slotLabel: z.string().trim().min(3).max(120),
+  visitScheduledAt: z.string().datetime().optional(),
 });
 
 export async function POST(request: Request) {
@@ -36,6 +37,10 @@ export async function POST(request: Request) {
     );
   }
 
+  const visitScheduledAt = parsed.data.visitScheduledAt
+    ? new Date(parsed.data.visitScheduledAt)
+    : new Date(Date.now() + 48 * 60 * 60 * 1000);
+
   const externalBookingId = `demo_cal_${lead.id}_${crypto.randomBytes(3).toString("hex")}`;
   const updated = await updateLeadBookingStatus({
     tenantId: lead.tenant.id,
@@ -43,6 +48,7 @@ export async function POST(request: Request) {
     bookingStatus: "booked",
     provider: "cal_com",
     externalBookingId,
+    visitScheduledAt,
     notes: `[DEMO CAL.COM] Homeowner selected slot: ${parsed.data.slotLabel}`,
   });
 
@@ -55,6 +61,8 @@ export async function POST(request: Request) {
     leadId: lead.id,
     bookingStatus: updated.lead.bookingStatus,
     suppressedCount: updated.suppressedCount,
+    remindersScheduled: updated.visitReminders.filter((r) => r.status === "pending").length,
+    visitConfirmationSent: Boolean(updated.visitConfirmationEmail?.success),
     slotLabel: parsed.data.slotLabel,
   });
 }

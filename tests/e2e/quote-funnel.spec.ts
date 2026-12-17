@@ -43,54 +43,58 @@ test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E", () => {
         .toBeGreaterThan(0);
     }
 
-    // 2. Fill and submit the quote request form
-    await page.fill("#fullName", "Taylor Anderson");
-    await page.fill("#email", testEmail);
-    await page.fill("#phone", "(512) 555-0166");
+    // 2. Complete the short 4-step free in-home design visit form
+    await page.locator('[data-project-option="kitchen"]').click();
+    await page.locator('[data-timeline-option="1_3_months"]').click();
     await page.fill("#zipCode", "78704");
-    await page.selectOption("#projectType", "kitchen");
-    await page.selectOption("#propertyType", "single_family");
-    await page.selectOption("#budget", "$30,000–$50,000");
-    await page.selectOption("#projectTimeline", "1_3_months");
+    await page.getByRole("button", { name: /Continue/i }).click();
+    await page.fill("#fullName", "Taylor Anderson");
+    await page.fill("#phone", "(512) 555-0166");
+    await page.fill("#email", testEmail);
     await page.fill(
       "#projectDescription",
       "Full kitchen renovation with white oak cabinetry, quartz island, and updated lighting.",
     );
 
-    await page.getByRole("button", { name: "Get Your Free Quote" }).click();
+    await page.getByRole("button", { name: "Book My Free In-Home Design Visit" }).click();
 
-    // 3. Verify thank-you redirect, reference ID, and booking CTA
+    // 3. Verify thank-you redirect, new call/text message, and optional time picker below
     await page.waitForURL(/\/thank-you\?leadId=/);
-    await expect(page.getByText(/Thank you, Taylor/i)).toBeVisible();
-    await expect(page.getByText(/Reference ID:/i)).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Book Your Free Consultation" }),
+      page.getByText(/we'll call or text you in the next few minutes to book your free design visit\./i),
     ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Or pick a time yourself" })).toBeVisible();
+    await expect(page.getByText(/Reference ID:/i)).toBeVisible();
 
     // 4. Open lead details via Admin Demo link -> sign in as admin
-    await page.getByRole("link", { name: "Inspect Lead in Admin Demo" }).click();
+    await page
+      .getByRole("link", { name: /Inspect Lead, Visit Confirmation & 24h\/2h Reminders/i })
+      .click();
     await expect(page.getByRole("heading", { name: "Admin Dashboard Sign In" })).toBeVisible();
     await page.fill("#admin-email", ADMIN_EMAIL);
     await page.fill("#admin-password", ADMIN_PASSWORD);
     await page.getByRole("button", { name: "Sign In" }).click();
 
-    // 5. Verify lead details, emails logged, and Day 1/3/7 schedule
+    // 5. Verify lead details, owner notification logged (email-confirm step removed), and Day 1/3/7 schedule
     await expect(page.getByRole("heading", { name: /Taylor Anderson/i })).toBeVisible();
     await expect(page.getByText("Day 1 Follow-Up").first()).toBeVisible();
     await expect(page.getByText("Day 3 Follow-Up").first()).toBeVisible();
     await expect(page.getByText(/Day 7 Follow-Up\s+pending/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /customer confirmation/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /owner notification/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /customer confirmation/i })).toHaveCount(0);
 
     // 6. Trigger Demo Day 1 Follow-Up immediately
     await page.getByRole("button", { name: "Demo: Trigger Day 1" }).click();
     await expect(page.getByText(/Day 1 follow-up simulated and logged/i)).toBeVisible();
 
-    // 7. Mark lead as Booked -> verify remaining Day 3 & Day 7 follow-ups are cancelled
+    // 7. Mark lead as Booked -> verify remaining Day 3 & Day 7 cancelled AND 24h/2h visit reminders scheduled
     await page.getByRole("button", { name: "Mark as Booked" }).click();
     await expect(
       page.getByText(/Lead marked as Booked\. 2 pending follow-up\(s\) cancelled automatically\./i),
     ).toBeVisible();
+    await expect(page.getByText("24-Hour Reminder")).toBeVisible();
+    await expect(page.getByText("2-Hour Reminder")).toBeVisible();
+    await expect(page.getByRole("button", { name: /visit confirmation/i })).toBeVisible();
 
     // 8. Verify Admin Overview dashboard shows KPIs and the booked lead
     await page.getByRole("link", { name: "Overview" }).click();
@@ -170,22 +174,23 @@ test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E", () => {
       )
       .toBeGreaterThan(0);
 
-    // Submit quote request via Version 2 form -> wired to POST /api/leads -> redirects to /thank-you
+    // Submit via Version 2 short 4-step form -> wired to POST /api/leads -> redirects to /thank-you
     const uniqueSuffix = Date.now();
+    await page.locator('[data-v2-project="kitchen"]').click();
+    await page.locator('[data-v2-timeline="1_3_months"]').click();
+    await page.fill("#v2-zipCode", "78704");
+    await page.getByRole("button", { name: /Continue/i }).click();
     await page.fill("#v2-fullName", "Evelyn Brooks");
     await page.fill("#v2-phone", "(512) 555-0196");
     await page.fill("#v2-email", `e2e.v2.${uniqueSuffix}@example.com`);
-    await page.fill("#v2-zipCode", "78704");
-    await page.selectOption("#v2-projectType", "kitchen");
-    await page.selectOption("#v2-budget", "$30,000–$50,000");
-    await page.selectOption("#v2-projectTimeline", "1_3_months");
     await page.fill(
       "#v2-projectDescription",
       "Midnight navy kitchen cabinetry with honed travertine island and warm recessed LED lighting.",
     );
 
-    await page.getByRole("button", { name: "Request my free estimate" }).click();
+    await page.getByRole("button", { name: "Book my free in-home design visit" }).click();
     await page.waitForURL(/\/thank-you\?leadId=/);
-    await expect(page.getByText(/Thank you, Evelyn/i)).toBeVisible();
+    await expect(page.getByText(/Thanks, Evelyn/i)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Or pick a time yourself" })).toBeVisible();
   });
 });

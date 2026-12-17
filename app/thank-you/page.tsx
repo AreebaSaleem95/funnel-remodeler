@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Calendar, CheckCircle2, Mail } from "lucide-react";
+import { CheckCircle2, PhoneCall } from "lucide-react";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { OptionalTimePicker } from "@/components/thank-you/OptionalTimePicker";
 import { resolveTenantBySlugSafe, toPublicTenantConfig } from "@/lib/tenant/resolver";
 
 export const dynamic = "force-dynamic";
@@ -34,74 +35,49 @@ export default async function ThankYouPage(props: {
     <div className="flex min-h-screen flex-col">
       <SiteHeader tenant={tenant} />
 
-      <main className="mx-auto flex w-full max-w-2xl flex-1 items-center px-4 py-16 sm:px-6">
+      <main className="mx-auto flex w-full max-w-2xl flex-1 items-center px-4 py-14 sm:px-6">
         <div className="w-full rounded-xl border border-[#E5E4DF] bg-white p-8 shadow-sm sm:p-10">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEF3F1] text-[#2F4F46]">
             <CheckCircle2 className="h-6 w-6" />
           </div>
 
           <h1 className="mt-5 text-2xl font-semibold tracking-tight text-[#1C2321] sm:text-3xl">
-            Thank you, {firstName}. Your quote request has been received.
+            Thanks, {firstName} — we&apos;ll call or text you in the next few minutes to book your
+            free design visit.
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[#4B5563]">
-            Our team at <strong>{tenant.name}</strong> has logged your remodeling details and sent a confirmation email with your consultation scheduling link.
+            Our project coordinator at <strong>{tenant.name}</strong> has received your project
+            details and is reaching out shortly from <strong>{tenant.phone}</strong>. No email
+            confirmation needed.
           </p>
 
-          {leadId && (
-            <p className="mt-4 inline-block rounded border border-[#E5E4DF] bg-[#FAF9F6] px-3 py-1.5 font-mono text-xs text-[#374151]">
-              Reference ID: {leadId}
-            </p>
-          )}
-
-          <div className="mt-7 space-y-3 rounded-lg border border-[#E5E4DF] bg-[#FAF9F6] p-5 text-sm text-[#374151]">
-            <div className="flex items-start gap-3">
-              <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#2F4F46]" />
-              <p>
-                <strong>Confirmation Email Sent:</strong> Check your inbox for your project summary and next-step checklist.
-              </p>
-            </div>
-            <div className="flex items-start gap-3">
-              <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#2F4F46]" />
-              <p>
-                <strong>Book Your Consultation Now:</strong> Pick a 20-minute slot to review scope, budget range, and timeline directly with our project coordinator.
-              </p>
-            </div>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-2 rounded-md border border-[#DCE5E1] bg-[#EEF3F1] px-3.5 py-1.5 text-xs font-medium text-[#2F4F46]">
+              <PhoneCall className="h-3.5 w-3.5" />
+              Fast call or text within minutes
+            </span>
+            {leadId && (
+              <span className="inline-block rounded border border-[#E5E4DF] bg-[#FAF9F6] px-3 py-1.5 font-mono text-xs text-[#374151]">
+                Reference ID: {leadId}
+              </span>
+            )}
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            {tenant.isDemo && leadId ? (
-              <Link
-                href={`/demo-booking?leadId=${encodeURIComponent(leadId)}&name=${encodeURIComponent(firstName)}`}
-                className="rounded-md px-5 py-3 text-sm font-semibold text-white transition hover:opacity-95"
-                style={{ backgroundColor: tenant.primaryColor }}
-              >
-                Book Your Free Consultation
-              </Link>
-            ) : (
-              <a
-                href={bookingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-md px-5 py-3 text-sm font-semibold text-white transition hover:opacity-95"
-                style={{ backgroundColor: tenant.primaryColor }}
-              >
-                Book Your Free Consultation
-              </a>
-            )}
+          <OptionalTimePicker
+            leadId={leadId}
+            tenantName={tenant.name}
+            primaryColor={tenant.primaryColor}
+            bookingUrl={bookingUrl}
+            isDemo={tenant.isDemo}
+          />
+
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link
               href="/"
-              className="rounded-md border border-[#D4D4CE] bg-white px-5 py-3 text-sm font-semibold text-[#1C2321] transition hover:bg-[#FAF9F6]"
+              className="rounded-md border border-[#D4D4CE] bg-white px-5 py-2.5 text-sm font-semibold text-[#1C2321] transition hover:bg-[#FAF9F6]"
             >
               Return to Home
             </Link>
-            {tenant.isDemo && leadId && (
-              <Link
-                href={`/admin/leads/${leadId}`}
-                className="rounded-md border border-[#C9D8D2] bg-[#EEF3F1] px-4 py-3 text-sm font-medium text-[#2F4F46] transition hover:bg-[#E1ECE7]"
-              >
-                Inspect Lead in Admin Demo
-              </Link>
-            )}
           </div>
         </div>
       </main>

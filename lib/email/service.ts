@@ -8,6 +8,9 @@ import {
 export type EmailType =
   | "customer_confirmation"
   | "owner_notification"
+  | "visit_confirmation"
+  | "visit_reminder_24h"
+  | "visit_reminder_2h"
   | "follow_up_day_1"
   | "follow_up_day_3"
   | "follow_up_day_7";

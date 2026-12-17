@@ -68,8 +68,22 @@ describe("Quote Request Validation & Normalization", () => {
       expect(fields.email).toBeDefined();
       expect(fields.phone).toBeDefined();
       expect(fields.zipCode).toBeDefined();
-      expect(fields.projectDescription).toBeDefined();
       expect(fields.companyWebsite).toBeDefined();
+    }
+
+    // Short multi-step form payload (projectType, projectTimeline, zipCode + contact) succeeds without optional fields
+    const shortValid = quoteRequestSchema.safeParse({
+      fullName: "Jordan Miller",
+      email: "jordan@example.com",
+      phone: "512-555-0199",
+      zipCode: "78704",
+      projectType: "both",
+      projectTimeline: "immediately",
+    });
+    expect(shortValid.success).toBe(true);
+    if (shortValid.success) {
+      expect(shortValid.data.propertyType).toBe("single_family");
+      expect(shortValid.data.budget).toBe("Not specified");
     }
   });
 

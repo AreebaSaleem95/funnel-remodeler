@@ -3,6 +3,7 @@ import { processUnsubscribeToken, updateLeadBookingStatus } from "@/lib/booking"
 import { createQuoteLead } from "@/lib/leads";
 import type { EmailSendPayload, EmailTransport } from "@/lib/resend";
 import { processDueFollowUps } from "@/lib/scheduler/follow-up-scheduler";
+import { processDueVisitReminders } from "@/lib/scheduler/visit-reminders";
 
 const testDbUrl =
   process.env.TEST_DATABASE_URL ||
@@ -51,6 +52,7 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
 
   beforeEach(async () => {
     // Clean isolated test database between test cases
+    await testDb.visitReminder.deleteMany();
     await testDb.integrationDelivery.deleteMany();
     await testDb.activityLog.deleteMany();
     await testDb.booking.deleteMany();
@@ -123,16 +125,14 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
     expect(result.scheduledFollowUps[1].scheduledAt.toISOString()).toBe("2026-12-17T15:00:00.000Z");
     expect(result.scheduledFollowUps[2].scheduledAt.toISOString()).toBe("2026-12-21T15:00:00.000Z");
 
-    // Verify customer confirmation & owner notification emails
-    expect(sent).toHaveLength(2);
-    expect(sent[0].to).toBe("sarah.jenkins@example.com");
-    expect(sent[0].subject).toBe("We Received Your Remodeling Project Request!");
-    expect(sent[0].html).toContain(oaklineTenant.bookingUrl);
-    expect(sent[1].to).toBe(oaklineTenant.ownerEmail);
-    expect(sent[1].subject).toBe("New Remodeling Quote Request - Sarah Jenkins");
+    // Email-confirm step removed: only owner notification email is sent at intake
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe(oaklineTenant.ownerEmail);
+    expect(sent[0].subject).toBe("New Remodeling Quote Request - Sarah Jenkins");
 
     const emailLogs = await testDb.emailLog.findMany({ where: { leadId: result.lead.id } });
-    expect(emailLogs).toHaveLength(2);
+    expect(emailLogs).toHaveLength(1);
+    expect(emailLogs[0].emailType).toBe("owner_notification");
 
     // Duplicate submission within 10 min returns existing lead without resending
     const dup = await createQuoteLead({
@@ -156,7 +156,7 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
     });
     expect(dup.duplicate).toBe(true);
     expect(dup.lead.id).toBe(result.lead.id);
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(1);
   });
 
   it("TEST 5, 6, 7 & 9: sends Day 1, Day 3, and Day 7 follow-ups once each with zero duplicates on re-runs", async () => {
@@ -182,7 +182,7 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
         companyWebsite: "",
       },
     });
-    expect(sent).toHaveLength(2); // confirmation + owner notify
+    expect(sent).toHaveLength(1); // owner notify only (email-confirm step removed)
 
     // Before Day 1 (+12h): nothing due
     const earlyRun = await processDueFollowUps({
@@ -199,27 +199,27 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
       processDueFollowUps({ db: testDb, transport, now: day1Due }),
     ]);
     expect(run1a.sent + run1b.sent).toBe(1);
-    expect(sent).toHaveLength(3);
-    expect(sent[2].subject).toBe("Following Up on Your Remodeling Project");
+    expect(sent).toHaveLength(2);
+    expect(sent[1].subject).toBe("Following Up on Your Remodeling Project");
 
     // Second sequential run at Day 1 due -> still 0 sent
     const run1c = await processDueFollowUps({ db: testDb, transport, now: day1Due });
     expect(run1c.sent).toBe(0);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(2);
 
     // TEST 6: Day 3 due (+72h)
     const day3Due = new Date(t0.getTime() + 72 * 3600 * 1000);
     const run3 = await processDueFollowUps({ db: testDb, transport, now: day3Due });
     expect(run3.sent).toBe(1);
-    expect(sent).toHaveLength(4);
-    expect(sent[3].subject).toBe("Let's Plan Your Kitchen or Bathroom Renovation");
+    expect(sent).toHaveLength(3);
+    expect(sent[2].subject).toBe("Let's Plan Your Kitchen or Bathroom Renovation");
 
     // TEST 7: Day 7 due (+168h)
     const day7Due = new Date(t0.getTime() + 168 * 3600 * 1000);
     const run7 = await processDueFollowUps({ db: testDb, transport, now: day7Due });
     expect(run7.sent).toBe(1);
-    expect(sent).toHaveLength(5);
-    expect(sent[4].subject).toBe("Still Considering Your Remodeling Project?");
+    expect(sent).toHaveLength(4);
+    expect(sent[3].subject).toBe("Still Considering Your Remodeling Project?");
 
     const finalLead = await testDb.lead.findUniqueOrThrow({ where: { id: lead.id } });
     expect(finalLead.followUpStatus).toBe("completed");
@@ -256,39 +256,71 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
       now: new Date(t0.getTime() + 24 * 3600 * 1000),
     });
     expect(day1.sent).toBe(1);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(2); // owner alert + Day 1
 
-    // Homeowner books consultation at +36h via Cal.com webhook
+    // Homeowner books free in-home design visit at +36h for visit at +84h (48h later)
+    const bookedAt = new Date(t0.getTime() + 36 * 3600 * 1000);
+    const visitTime = new Date(t0.getTime() + 84 * 3600 * 1000);
     const booked = await updateLeadBookingStatus({
       db: testDb,
+      transport,
       tenantId: oaklineTenant.id,
       leadId: lead.id,
       bookingStatus: "booked",
       provider: "cal_com",
       externalBookingId: "cal_evt_unique_99",
+      visitScheduledAt: visitTime,
+      now: bookedAt,
     });
     expect(booked?.suppressedCount).toBe(2); // Day 3 & Day 7 cancelled
     expect(booked?.duplicateWebhook).toBe(false);
+    expect(booked?.visitConfirmationEmail?.success).toBe(true);
+    expect(booked?.visitReminders).toHaveLength(2);
+    expect(sent).toHaveLength(3); // + visit_confirmation email!
 
     // Duplicate webhook replay is safely ignored
     const replay = await updateLeadBookingStatus({
       db: testDb,
+      transport,
       tenantId: oaklineTenant.id,
       leadId: lead.id,
       bookingStatus: "booked",
       provider: "cal_com",
       externalBookingId: "cal_evt_unique_99",
+      visitScheduledAt: visitTime,
+      now: bookedAt,
     });
     expect(replay?.duplicateWebhook).toBe(true);
+    expect(sent).toHaveLength(3);
 
-    // Advance to Day 7 (+168h): zero further follow-ups sent
+    // 24-hour email visit reminder dispatches at visitTime - 24h
+    const rem24 = await processDueVisitReminders({
+      db: testDb,
+      transport,
+      now: new Date(visitTime.getTime() - 24 * 3600 * 1000),
+    });
+    expect(rem24.sent).toBe(1);
+    expect(sent).toHaveLength(4);
+    expect(sent[3].subject).toContain("Reminder: Your Free In-Home Design Visit Tomorrow");
+
+    // 2-hour email visit reminder dispatches at visitTime - 2h
+    const rem2 = await processDueVisitReminders({
+      db: testDb,
+      transport,
+      now: new Date(visitTime.getTime() - 2 * 3600 * 1000),
+    });
+    expect(rem2.sent).toBe(1);
+    expect(sent).toHaveLength(5);
+    expect(sent[4].subject).toContain("See You in 2 Hours");
+
+    // Advance to Day 7 (+168h): zero further pre-booking follow-ups sent
     const later = await processDueFollowUps({
       db: testDb,
       transport,
       now: new Date(t0.getTime() + 168 * 3600 * 1000),
     });
     expect(later.sent).toBe(0);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(5);
 
     const schedules = await testDb.scheduledFollowUp.findMany({
       where: { leadId: lead.id },
@@ -330,12 +362,12 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
       now: new Date(t0.getTime() + 168 * 3600 * 1000),
     });
     expect(run.sent).toBe(0);
-    expect(sent).toHaveLength(2); // only initial transactional confirmation & owner notify
+    expect(sent).toHaveLength(1); // only owner notify at intake
   });
 
   it("TEST 11: temporary Resend failure preserves saved lead, logs error, and retries safely", async () => {
-    // First 3 email calls fail (confirm, owner notify, and Day 1 attempt #1), 4th succeeds!
-    const { sent, transport } = createMockTransport({ failCount: 3 });
+    // First 2 email calls fail (owner notify and Day 1 attempt #1), 3rd succeeds!
+    const { sent, transport } = createMockTransport({ failCount: 2 });
     const t0 = new Date("2026-12-14T15:00:00.000Z");
 
     const result = await createQuoteLead({
@@ -361,7 +393,7 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
     // Lead MUST still be saved in PostgreSQL despite Resend outage
     const savedLead = await testDb.lead.findUnique({ where: { id: result.lead.id } });
     expect(savedLead).not.toBeNull();
-    expect(result.customerEmail?.success).toBe(false);
+    expect(result.customerEmail).toBeUndefined();
     expect(result.ownerEmail?.success).toBe(false);
 
     // Day 1 attempt #1 fails transiently -> re-queued with 15 min backoff
@@ -380,7 +412,7 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
     const failedLogs = await testDb.emailLog.count({
       where: { leadId: result.lead.id, status: "failed" },
     });
-    expect(failedLogs).toBe(3);
+    expect(failedLogs).toBe(2);
   });
 
   it("TEST 12: enforces strict multi-tenant isolation between Oakline and Summit", async () => {
@@ -563,7 +595,7 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
     expect(result.scheduledFollowUps).toHaveLength(0);
     expect(result.lead.followUpStatus).toBe("suppressed");
     expect(result.lead.emailConsent).toBe(false);
-    // Transactional quote confirmation + owner alert still execute
-    expect(sent).toHaveLength(2);
+    // Owner alert still executes (email-confirm step removed)
+    expect(sent).toHaveLength(1);
   });
 });

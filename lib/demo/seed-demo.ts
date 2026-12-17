@@ -10,9 +10,9 @@
 import crypto from "crypto";
 import type { PrismaClient, Tenant } from "@prisma/client";
 import {
-  renderCustomerConfirmationEmail,
   renderFollowUpDay1Email,
   renderOwnerNotificationEmail,
+  renderVisitConfirmationEmail,
 } from "@/emails/templates";
 import { getAppConfig } from "@/lib/config";
 import {
@@ -29,6 +29,7 @@ import {
   buildFollowUpIdempotencyKey,
   calculateFollowUpTimestampUtc,
 } from "@/lib/scheduler/policy";
+import { scheduleVisitRemindersForBooking } from "@/lib/scheduler/visit-reminders";
 
 interface SeedLeadSpec {
   fullName: string;
@@ -203,6 +204,7 @@ export async function resetAndSeedDemoTenant(params: {
 
   // 1. Delete existing demo data scoped strictly to this demo tenant
   await db.$transaction(async (tx) => {
+    await tx.visitReminder.deleteMany({ where: { tenantId: tenant.id } });
     await tx.integrationDelivery.deleteMany({ where: { tenantId: tenant.id } });
     await tx.activityLog.deleteMany({ where: { tenantId: tenant.id } });
     await tx.booking.deleteMany({ where: { tenantId: tenant.id } });
@@ -287,38 +289,22 @@ export async function resetAndSeedDemoTenant(params: {
       adminLeadUrl: `${config.appUrl}/admin/leads/${lead.id}`,
     };
 
-    const confirm = renderCustomerConfirmationEmail(brand, leadCtx);
     const owner = renderOwnerNotificationEmail(brand, leadCtx);
 
-    await db.emailLog.createMany({
-      data: [
-        {
-          tenantId: refreshedTenant.id,
-          leadId: lead.id,
-          emailType: "customer_confirmation",
-          category: "transactional",
-          recipient: lead.email,
-          subject: confirm.subject,
-          htmlBody: confirm.html,
-          providerMessageId: `sim_demo_confirm_${lead.id}`,
-          idempotencyKey: `confirm:${refreshedTenant.id}:${lead.id}`,
-          status: "simulated_sent",
-          sentAt: new Date(createdAt.getTime() + 4000),
-        },
-        {
-          tenantId: refreshedTenant.id,
-          leadId: lead.id,
-          emailType: "owner_notification",
-          category: "transactional",
-          recipient: refreshedTenant.ownerEmail,
-          subject: owner.subject,
-          htmlBody: owner.html,
-          providerMessageId: `sim_demo_owner_${lead.id}`,
-          idempotencyKey: `owner_notify:${refreshedTenant.id}:${lead.id}`,
-          status: "simulated_sent",
-          sentAt: new Date(createdAt.getTime() + 5000),
-        },
-      ],
+    await db.emailLog.create({
+      data: {
+        tenantId: refreshedTenant.id,
+        leadId: lead.id,
+        emailType: "owner_notification",
+        category: "transactional",
+        recipient: refreshedTenant.ownerEmail,
+        subject: owner.subject,
+        htmlBody: owner.html,
+        providerMessageId: `sim_demo_owner_${lead.id}`,
+        idempotencyKey: `owner_notify:${refreshedTenant.id}:${lead.id}`,
+        status: "simulated_sent",
+        sentAt: new Date(createdAt.getTime() + 5000),
+      },
     });
 
     // Follow-up Day 1, Day 3, Day 7 schedules
@@ -375,15 +361,48 @@ export async function resetAndSeedDemoTenant(params: {
     }
 
     if (item.bookingStatus === "booked") {
-      await db.booking.create({
+      const visitScheduledAt = new Date(now.getTime() + 48 * 3600 * 1000);
+      const bookedAt = new Date(createdAt.getTime() + 28 * 3600 * 1000);
+      const booking = await db.booking.create({
         data: {
           tenantId: refreshedTenant.id,
           leadId: lead.id,
           provider: "cal_com",
           externalBookingId: `cal_demo_${lead.id}`,
           status: "booked",
-          bookedAt: new Date(createdAt.getTime() + 28 * 3600 * 1000),
-          notes: "[DEMO] Design consultation confirmed via Cal.com.",
+          bookedAt,
+          visitScheduledAt,
+          notes: "[DEMO] Free in-home design visit booked.",
+        },
+      });
+
+      await scheduleVisitRemindersForBooking(db, {
+        tenantId: refreshedTenant.id,
+        leadId: lead.id,
+        bookingId: booking.id,
+        visitScheduledAt,
+        now,
+      });
+
+      const visitConfirm = renderVisitConfirmationEmail(
+        brand,
+        leadCtx,
+        visitScheduledAt,
+        refreshedTenant.timezone,
+      );
+      await db.emailLog.create({
+        data: {
+          tenantId: refreshedTenant.id,
+          leadId: lead.id,
+          emailType: "visit_confirmation",
+          category: "transactional",
+          recipient: lead.email,
+          subject: visitConfirm.subject,
+          htmlBody: visitConfirm.html,
+          providerMessageId: `sim_demo_visit_confirm_${booking.id}`,
+          idempotencyKey: `visit_confirm:${refreshedTenant.id}:${booking.id}:${visitScheduledAt.getTime()}`,
+          status: "simulated_sent",
+          sentAt: bookedAt,
         },
       });
     }

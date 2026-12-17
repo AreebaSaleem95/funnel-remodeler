@@ -6,10 +6,8 @@ import type {
   ScheduledFollowUp,
   Tenant,
 } from "@prisma/client";
-import { renderCustomerConfirmationEmail } from "@/emails/templates";
-import { getAppConfig } from "@/lib/config";
 import { prisma } from "@/lib/db";
-import { sendAndLogEmail, type SendAndLogEmailOutcome } from "@/lib/email/service";
+import type { SendAndLogEmailOutcome } from "@/lib/email/service";
 import {
   enqueueLeadDeliveries,
   processPendingDeliveries,
@@ -18,7 +16,12 @@ import {
 } from "@/lib/integrations/delivery-service";
 import type { EmailTransport } from "@/lib/resend";
 import { scheduleFollowUpsForLead } from "@/lib/scheduler/follow-up-scheduler";
-import { normalizeUsPhone, type QuoteRequestInput } from "@/lib/validation";
+import {
+  normalizeUsPhone,
+  PROJECT_TYPE_LABELS,
+  TIMELINE_LABELS,
+  type QuoteRequestInput,
+} from "@/lib/validation";
 
 export interface CreateLeadResult {
   lead: Lead;
@@ -45,7 +48,12 @@ export async function createQuoteLead(params: {
   const now = params.now ?? new Date();
   const { tenant, input } = params;
   const normalizedPhone = normalizeUsPhone(input.phone) ?? input.phone;
-  const config = getAppConfig();
+  const effectivePropertyType = input.propertyType || "single_family";
+  const effectiveBudget = input.budget || "Not specified";
+  const effectiveDescription =
+    input.projectDescription && input.projectDescription.trim().length > 0
+      ? input.projectDescription.trim()
+      : `${PROJECT_TYPE_LABELS[input.projectType]} free in-home design visit request (Timeline: ${TIMELINE_LABELS[input.projectTimeline]}, ZIP: ${input.zipCode}).`;
 
   // Duplicate submission protection: same tenant + email + projectType within 10 minutes
   const recentCutoff = new Date(now.getTime() - DUPLICATE_WINDOW_MS);
@@ -91,10 +99,10 @@ export async function createQuoteLead(params: {
         phone: normalizedPhone,
         zipCode: input.zipCode,
         projectType: input.projectType,
-        propertyType: input.propertyType,
-        budget: input.budget,
+        propertyType: effectivePropertyType,
+        budget: effectiveBudget,
         projectTimeline: input.projectTimeline,
-        projectDescription: input.projectDescription,
+        projectDescription: effectiveDescription,
         bookingStatus: "not_booked",
         followUpStatus: shouldScheduleFollowUps ? "pending" : "suppressed",
         emailConsent: hasMarketingConsent,
@@ -145,59 +153,11 @@ export async function createQuoteLead(params: {
     };
   });
 
-  const brand = {
-    name: tenant.name,
-    primaryColor: tenant.primaryColor,
-    bookingUrl: tenant.bookingUrl,
-    phone: tenant.phone || "(512) 555-0194",
-    serviceArea: tenant.serviceArea || "Greater Austin & Central Texas",
-    isDemo: tenant.isDemo,
-  };
-
-  const leadCtx = {
-    id: lead.id,
-    fullName: lead.fullName,
-    email: lead.email,
-    phone: lead.phone,
-    zipCode: lead.zipCode,
-    projectType: lead.projectType,
-    propertyType: lead.propertyType,
-    budget: lead.budget,
-    projectTimeline: lead.projectTimeline,
-    projectDescription: lead.projectDescription,
-    createdAt: lead.createdAt,
-    unsubscribeUrl: `${config.appUrl}/api/unsubscribe?token=${encodeURIComponent(lead.unsubscribeToken)}`,
-    adminLeadUrl: `${config.appUrl}/admin/leads/${lead.id}`,
-  };
-
   const effectiveEmailTransport = params.executors?.emailTransport ?? params.transport;
 
-  // 1. Trigger Email A (Customer Confirmation — transactional). Failure NEVER loses the saved lead.
-  const confirmRendered = renderCustomerConfirmationEmail(brand, leadCtx);
-  let customerEmail: SendAndLogEmailOutcome | undefined;
-
-  try {
-    customerEmail = await sendAndLogEmail({
-      db,
-      transport: effectiveEmailTransport,
-      tenantId: tenant.id,
-      leadId: lead.id,
-      emailType: "customer_confirmation",
-      category: "transactional",
-      from: tenant.senderEmail,
-      to: lead.email,
-      subject: confirmRendered.subject,
-      html: confirmRendered.html,
-      text: confirmRendered.text,
-      idempotencyKey: `confirm:${tenant.id}:${lead.id}`,
-      now,
-    });
-  } catch (err) {
-    console.error("[leads] Unexpected customer confirmation email error:", err);
-  }
-
-  // 2. Process durable lead deliveries (owner_email ALWAYS + google_sheets / webhook if enabled).
-  // Each destination runs independently; failures are logged, retried, and alerted without losing the lead.
+  // Email-confirm step removed by product design: the team calls/texts in minutes to book
+  // the free in-home design visit. Process durable lead deliveries immediately (owner_email
+  // ALWAYS + google_sheets / CRM webhook if enabled). Each destination runs independently.
   let deliveryBatch: DeliveryBatchResult | undefined;
   try {
     deliveryBatch = await processPendingDeliveries({
@@ -246,7 +206,7 @@ export async function createQuoteLead(params: {
     scheduledFollowUps,
     deliveries: updatedDeliveries.length > 0 ? updatedDeliveries : deliveries,
     deliveryBatch,
-    customerEmail,
+    customerEmail: undefined,
     ownerEmail,
   };
 }

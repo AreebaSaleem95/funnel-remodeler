@@ -30,10 +30,10 @@ export const PROPERTY_TYPE_LABELS: Record<(typeof PROPERTY_TYPES)[number], strin
 };
 
 export const TIMELINE_LABELS: Record<(typeof PROJECT_TIMELINES)[number], string> = {
-  immediately: "Immediately",
-  "1_3_months": "Within 1–3 Months",
-  "3_6_months": "Within 3–6 Months",
-  flexible: "Flexible",
+  immediately: "ASAP",
+  "1_3_months": "1–3 months",
+  "3_6_months": "3–6 months",
+  flexible: "Just exploring",
 };
 
 export function normalizeUsPhone(raw: string): string | null {
@@ -88,20 +88,25 @@ export const quoteRequestSchema = z.object({
   projectType: z.enum(PROJECT_TYPES, {
     errorMap: () => ({ message: "Please select a project type." }),
   }),
-  propertyType: z.enum(PROPERTY_TYPES, {
-    errorMap: () => ({ message: "Please select a property type." }),
-  }),
-  budget: z.enum(BUDGET_RANGES, {
-    errorMap: () => ({ message: "Please select an estimated budget range." }),
-  }),
+  propertyType: z
+    .enum(PROPERTY_TYPES, {
+      errorMap: () => ({ message: "Please select a property type." }),
+    })
+    .optional()
+    .default("single_family"),
+  budget: z
+    .union([z.enum(BUDGET_RANGES), z.literal("Not specified"), z.literal("")])
+    .optional()
+    .default("Not specified"),
   projectTimeline: z.enum(PROJECT_TIMELINES, {
     errorMap: () => ({ message: "Please select a target project timeline." }),
   }),
   projectDescription: z
     .string()
     .trim()
-    .min(10, "Please share a few details about your remodeling project (at least 10 characters).")
-    .max(3000, "Description must be 3,000 characters or fewer."),
+    .max(3000, "Description must be 3,000 characters or fewer.")
+    .optional()
+    .default(""),
   emailConsent: z.boolean().optional().default(true),
   // Honeypot anti-spam field — must remain empty
   companyWebsite: z.string().max(0, "Spam submission rejected.").optional().default(""),
@@ -119,6 +124,7 @@ export const bookingUpdateSchema = z.object({
   leadId: z.string().trim().min(5),
   bookingStatus: z.enum(BOOKING_STATUSES),
   externalBookingId: z.string().trim().max(120).optional(),
+  visitScheduledAt: z.string().datetime().optional(),
   notes: z.string().trim().max(500).optional(),
 });
 

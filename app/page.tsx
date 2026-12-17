@@ -116,7 +116,7 @@ export default async function HomePage() {
                   className="rounded-md px-6 py-3.5 text-sm font-semibold text-white transition hover:opacity-95"
                   style={{ backgroundColor: tenant.primaryColor }}
                 >
-                  Get Your Free Quote
+                  Book Your Free In-Home Design Visit
                 </a>
                 <a
                   href="#gallery"
@@ -420,21 +420,43 @@ export default async function HomePage() {
           <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-24">
             <div className="lg:col-span-5">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#2F4F46]">
-                Start Your Project
+                Free In-Home Design Visit
               </p>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#1C2321]">
-                Get a clear, project-specific quote
+                Book your free in-home design visit
               </h2>
               <p className="mt-4 text-base leading-relaxed text-[#4B5563]">
-                Tell us what you are planning. Within 60 seconds you will receive a confirmation email with your project summary and a direct link to schedule your design consultation.
+                Answer 3 quick questions about your project. We&apos;ll call or text you in the
+                next few minutes to book your free in-home walkthrough and prepare a clear written
+                estimate.
               </p>
 
-              <div className="mt-8 space-y-4 rounded-xl border border-[#DCE5E1] bg-white p-6">
+              {/* Homeowner Reviews right beside the form */}
+              <div className="mt-7 space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2F4F46]">
+                  Homeowner Reviews {tenant.isDemo ? "(Demo Samples)" : ""}
+                </p>
+                {DEMO_TESTIMONIALS.slice(0, 2).map((review) => (
+                  <blockquote
+                    key={review.author}
+                    className="rounded-xl border border-[#DCE5E1] bg-white p-4"
+                  >
+                    <p className="text-xs font-semibold tracking-wide text-amber-600">★★★★★ 5.0</p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-[#1C2321]">
+                      &ldquo;{review.quote}&rdquo;
+                    </p>
+                    <footer className="mt-2 text-xs text-[#5C6662]">
+                      <strong>{review.author}</strong> · {review.project}
+                    </footer>
+                  </blockquote>
+                ))}
+              </div>
+
+              <div className="mt-5 rounded-xl border border-[#DCE5E1] bg-white p-5">
                 <p className="text-sm font-semibold text-[#1C2321]">Direct Contact</p>
-                <div className="space-y-1.5 text-sm text-[#4B5563]">
+                <div className="mt-1.5 space-y-1 text-sm text-[#4B5563]">
                   <p>Phone: {tenant.phone}</p>
                   <p>Service Area: {tenant.serviceArea}</p>
-                  <p>Consultation Hours: Monday – Friday, 8:00 AM – 6:00 PM</p>
                 </div>
               </div>
             </div>

@@ -57,7 +57,7 @@ export function SiteHeader({ tenant }: SiteHeaderProps) {
             className="rounded-md px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-95"
             style={{ backgroundColor: tenant.primaryColor }}
           >
-            Get Your Free Quote
+            Free In-Home Design Visit
           </Link>
         </div>
       </div>

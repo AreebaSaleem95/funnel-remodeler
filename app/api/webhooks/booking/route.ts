@@ -70,12 +70,18 @@ export async function POST(request: Request) {
   }
 
   const bookingStatus = triggerEvent === "BOOKING_CANCELLED" ? "cancelled" : "booked";
+  const parsedVisitTime =
+    payload.startTime && !Number.isNaN(Date.parse(payload.startTime))
+      ? new Date(payload.startTime)
+      : undefined;
+
   const result = await updateLeadBookingStatus({
     tenantId: tenant.id,
     leadId: lead.id,
     bookingStatus,
     provider: "cal_com",
     externalBookingId: payload.uid,
+    visitScheduledAt: parsedVisitTime,
     notes: `Cal.com webhook event: ${triggerEvent}`,
   });
 

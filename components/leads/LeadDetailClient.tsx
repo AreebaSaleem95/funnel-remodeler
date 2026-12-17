@@ -61,7 +61,17 @@ interface LeadDetailData {
     externalBookingId: string | null;
     status: string;
     bookedAt: string | null;
+    visitScheduledAt: string | null;
     notes: string | null;
+  }>;
+  visitReminders?: Array<{
+    id: string;
+    reminderType: string;
+    channel: string;
+    scheduledAt: string;
+    status: string;
+    sentAt: string | null;
+    errorMessage: string | null;
   }>;
   integrationDeliveries: Array<{
     id: string;
@@ -355,6 +365,36 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                 Mark Cancelled
               </button>
             </div>
+
+            {lead.visitReminders && lead.visitReminders.length > 0 && (
+              <div className="mt-4 border-t border-[#F0EFEA] pt-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2F4F46]">
+                  In-Home Visit Reminders (Email · SMS after carrier approval)
+                </p>
+                <ul className="mt-2 space-y-1.5 text-xs">
+                  {lead.visitReminders.map((rem) => (
+                    <li
+                      key={rem.id}
+                      className="flex items-center justify-between gap-2 rounded border border-[#F0EFEA] bg-[#FAF9F6] px-2.5 py-1.5"
+                    >
+                      <div>
+                        <span className="font-medium text-[#1C2321]">
+                          {rem.reminderType === "visit_reminder_24h"
+                            ? "24-Hour Reminder"
+                            : "2-Hour Reminder"}
+                        </span>{" "}
+                        <span className="text-[#6B7280]">
+                          ({rem.channel}) · {new Date(rem.scheduledAt).toLocaleString()}
+                        </span>
+                      </div>
+                      <span className="rounded border border-[#E5E4DF] bg-white px-2 py-0.5 text-[10px] font-semibold uppercase text-[#374151]">
+                        {rem.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
 
           {/* Integration Deliveries */}

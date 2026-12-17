@@ -30,6 +30,9 @@ export async function POST(request: Request) {
     bookingStatus: parsed.data.bookingStatus,
     provider: "manual_admin",
     externalBookingId: parsed.data.externalBookingId,
+    visitScheduledAt: parsed.data.visitScheduledAt
+      ? new Date(parsed.data.visitScheduledAt)
+      : undefined,
     notes: parsed.data.notes,
     actorId: session.userId,
   });
@@ -43,6 +46,8 @@ export async function POST(request: Request) {
     leadId: result.lead.id,
     bookingStatus: result.lead.bookingStatus,
     suppressedCount: result.suppressedCount,
+    remindersScheduled: result.visitReminders.filter((r) => r.status === "pending").length,
+    visitConfirmationSent: Boolean(result.visitConfirmationEmail?.success),
     duplicateWebhook: result.duplicateWebhook,
   });
 }

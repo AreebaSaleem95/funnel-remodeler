@@ -1,7 +1,14 @@
 import crypto from "crypto";
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient, VisitReminder } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import type { SendAndLogEmailOutcome } from "@/lib/email/service";
+import type { EmailTransport } from "@/lib/resend";
 import { suppressPendingFollowUps } from "@/lib/scheduler/follow-up-scheduler";
+import {
+  cancelVisitRemindersForLead,
+  scheduleVisitRemindersForBooking,
+  sendVisitConfirmationEmail,
+} from "@/lib/scheduler/visit-reminders";
 
 export function verifyWebhookSignature(
   rawBody: string,
@@ -19,11 +26,13 @@ export function verifyWebhookSignature(
 
 export async function updateLeadBookingStatus(params: {
   db?: PrismaClient;
+  transport?: EmailTransport;
   tenantId: string;
   leadId: string;
   bookingStatus: "not_booked" | "booked" | "cancelled";
   provider: "cal_com" | "manual_admin";
   externalBookingId?: string | null;
+  visitScheduledAt?: Date | null;
   notes?: string | null;
   actorId?: string | null;
   now?: Date;
@@ -33,6 +42,7 @@ export async function updateLeadBookingStatus(params: {
 
   const lead = await db.lead.findFirst({
     where: { id: params.leadId, tenantId: params.tenantId },
+    include: { tenant: true },
   });
   if (!lead) {
     return null;
@@ -47,18 +57,30 @@ export async function updateLeadBookingStatus(params: {
       if (existingBooking.tenantId !== params.tenantId) {
         return null;
       }
-      if (existingBooking.status === params.bookingStatus) {
+      const sameVisitTime =
+        !params.visitScheduledAt ||
+        (existingBooking.visitScheduledAt &&
+          existingBooking.visitScheduledAt.getTime() === params.visitScheduledAt.getTime());
+      if (existingBooking.status === params.bookingStatus && sameVisitTime) {
         return {
           lead,
           booking: existingBooking,
           duplicateWebhook: true,
           suppressedCount: 0,
+          visitReminders: [] as VisitReminder[],
+          visitConfirmationEmail: undefined as SendAndLogEmailOutcome | undefined,
         };
       }
     }
   }
 
-  return db.$transaction(async (tx) => {
+  // Default to +48h if an admin marks Booked without picking a specific appointment timestamp
+  const resolvedVisitAt =
+    params.bookingStatus === "booked"
+      ? (params.visitScheduledAt ?? new Date(now.getTime() + 48 * 60 * 60 * 1000))
+      : undefined;
+
+  const txResult = await db.$transaction(async (tx) => {
     const updatedLead = await tx.lead.update({
       where: { id: lead.id },
       data: {
@@ -74,6 +96,7 @@ export async function updateLeadBookingStatus(params: {
           update: {
             status: params.bookingStatus,
             bookedAt: params.bookingStatus === "booked" ? now : undefined,
+            visitScheduledAt: resolvedVisitAt,
             cancelledAt: params.bookingStatus === "cancelled" ? now : null,
             notes: params.notes ?? undefined,
           },
@@ -84,6 +107,7 @@ export async function updateLeadBookingStatus(params: {
             externalBookingId: params.externalBookingId,
             status: params.bookingStatus,
             bookedAt: params.bookingStatus === "booked" ? now : null,
+            visitScheduledAt: resolvedVisitAt ?? null,
             cancelledAt: params.bookingStatus === "cancelled" ? now : null,
             notes: params.notes ?? null,
           },
@@ -96,6 +120,7 @@ export async function updateLeadBookingStatus(params: {
             provider: params.provider,
             status: params.bookingStatus,
             bookedAt: params.bookingStatus === "booked" ? now : null,
+            visitScheduledAt: resolvedVisitAt ?? null,
             cancelledAt: params.bookingStatus === "cancelled" ? now : null,
             notes: params.notes ?? null,
           },
@@ -104,15 +129,33 @@ export async function updateLeadBookingStatus(params: {
     }
 
     let suppressedCount = 0;
+    let visitReminders: VisitReminder[] = [];
+
     if (params.bookingStatus === "booked") {
       suppressedCount = await suppressPendingFollowUps({
         db: tx,
         tenantId: params.tenantId,
         leadId: lead.id,
-        reason: `Consultation booked (${params.provider})`,
+        reason: `In-home design visit booked (${params.provider})`,
         followUpStatus: "cancelled",
         leadFollowUpStatus: "suppressed",
         actorId: params.actorId ?? null,
+      });
+
+      if (booking && resolvedVisitAt) {
+        visitReminders = await scheduleVisitRemindersForBooking(tx, {
+          tenantId: params.tenantId,
+          leadId: lead.id,
+          bookingId: booking.id,
+          visitScheduledAt: resolvedVisitAt,
+          now,
+        });
+      }
+    } else if (params.bookingStatus === "cancelled") {
+      await cancelVisitRemindersForLead(tx, {
+        tenantId: params.tenantId,
+        leadId: lead.id,
+        reason: `In-home design visit cancelled (${params.provider})`,
       });
     }
 
@@ -122,10 +165,14 @@ export async function updateLeadBookingStatus(params: {
         leadId: lead.id,
         actorId: params.actorId ?? null,
         action: `booking_${params.bookingStatus}`,
-        description: `Booking status changed from '${lead.bookingStatus}' to '${params.bookingStatus}' via ${params.provider}.`,
+        description: `Booking status changed from '${lead.bookingStatus}' to '${params.bookingStatus}' via ${params.provider}.${
+          visitReminders.length > 0 ? " Scheduled 24h & 2h email visit reminders." : ""
+        }`,
         metadataJson: JSON.stringify({
           externalBookingId: params.externalBookingId ?? null,
+          visitScheduledAt: resolvedVisitAt?.toISOString() ?? null,
           suppressedCount,
+          remindersScheduled: visitReminders.filter((r) => r.status === "pending").length,
         }),
       },
     });
@@ -135,8 +182,31 @@ export async function updateLeadBookingStatus(params: {
       booking,
       duplicateWebhook: false,
       suppressedCount,
+      visitReminders,
     };
   });
+
+  // Send immediate transactional In-Home Design Visit Confirmation email once booked
+  let visitConfirmationEmail: SendAndLogEmailOutcome | undefined;
+  if (params.bookingStatus === "booked" && txResult.booking) {
+    try {
+      visitConfirmationEmail = await sendVisitConfirmationEmail({
+        db,
+        transport: params.transport,
+        tenant: lead.tenant,
+        lead: txResult.lead,
+        booking: txResult.booking,
+        now,
+      });
+    } catch (err) {
+      console.error("[booking] Failed to send visit confirmation email:", err);
+    }
+  }
+
+  return {
+    ...txResult,
+    visitConfirmationEmail,
+  };
 }
 
 export async function processUnsubscribeToken(token: string, db: PrismaClient = prisma) {
