@@ -27,6 +27,15 @@ async function main() {
     );
   }
 
+  const configuredSheetId =
+    (process.env.OAKLINE_DEMO_SPREADSHEET_ID || "").trim() || DEFAULT_DEMO_SPREADSHEET_ID;
+  const configuredSheetName =
+    (process.env.OAKLINE_DEMO_SHEET_NAME || "").trim() || DEFAULT_DEMO_SHEET_NAME;
+  const configuredWebhookUrl =
+    (process.env.OAKLINE_DEMO_WEBHOOK_URL || "").trim() || DEFAULT_DEMO_WEBHOOK_URL;
+  const configuredWebhookSecret =
+    (process.env.OAKLINE_DEMO_WEBHOOK_SECRET || "").trim() || DEFAULT_DEMO_WEBHOOK_SECRET;
+
   const tenant = await prisma.tenant.upsert({
     where: { slug: "oakline-kitchen-bath" },
     update: {
@@ -45,11 +54,11 @@ async function main() {
       isActive: true,
       followUpEmailsEnabled: true,
       googleSheetsEnabled: true,
-      googleSpreadsheetId: DEFAULT_DEMO_SPREADSHEET_ID,
-      googleSheetName: DEFAULT_DEMO_SHEET_NAME,
+      googleSpreadsheetId: configuredSheetId,
+      googleSheetName: configuredSheetName,
       webhookEnabled: true,
-      webhookUrl: DEFAULT_DEMO_WEBHOOK_URL,
-      webhookSecret: DEFAULT_DEMO_WEBHOOK_SECRET,
+      webhookUrl: configuredWebhookUrl,
+      webhookSecret: configuredWebhookSecret,
     },
     create: {
       name: "Oakline Kitchen & Bath",
@@ -68,11 +77,11 @@ async function main() {
       isActive: true,
       followUpEmailsEnabled: true,
       googleSheetsEnabled: true,
-      googleSpreadsheetId: DEFAULT_DEMO_SPREADSHEET_ID,
-      googleSheetName: DEFAULT_DEMO_SHEET_NAME,
+      googleSpreadsheetId: configuredSheetId,
+      googleSheetName: configuredSheetName,
       webhookEnabled: true,
-      webhookUrl: DEFAULT_DEMO_WEBHOOK_URL,
-      webhookSecret: DEFAULT_DEMO_WEBHOOK_SECRET,
+      webhookUrl: configuredWebhookUrl,
+      webhookSecret: configuredWebhookSecret,
     },
   });
 

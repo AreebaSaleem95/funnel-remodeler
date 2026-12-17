@@ -316,13 +316,23 @@ export function AdminIntegrationsClient() {
       {data?.settings.isDemo && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50/70 px-4 py-3 text-xs text-amber-950">
           <div>
-            <strong>Demo Mode APIs Available:</strong> Use{" "}
-            <code className="rounded bg-white/80 px-1 py-0.5">demo_sheet_oakline_kitchen_bath</code>{" "}
-            and{" "}
-            <code className="rounded bg-white/80 px-1 py-0.5">
-              demo://zapier/hooks/catch/oakline-kitchen-bath
-            </code>{" "}
-            to run the complete end-to-end demo without external Google Cloud or Zapier credentials.
+            <strong>Demo Account Routing Mode:</strong>{" "}
+            {!googleSpreadsheetId.trim().startsWith("demo_sheet_") && googleSpreadsheetId.trim() ? (
+              <span className="font-semibold text-emerald-900">
+                Real Google Sheet ID active
+              </span>
+            ) : (
+              <span>Simulated Demo Sheet active</span>
+            )}{" "}
+            ·{" "}
+            {!webhookUrl.trim().startsWith("demo://zapier/") && webhookUrl.trim() ? (
+              <span className="font-semibold text-emerald-900">
+                Real HTTPS Zapier Catch Hook active
+              </span>
+            ) : (
+              <span>Simulated Demo Zapier active</span>
+            )}
+            . Replace the Spreadsheet ID or Webhook URL below with real values anytime to send leads live for your demo video.
           </div>
           <Link
             href="/admin/demo"

@@ -176,6 +176,31 @@ export async function resetAndSeedDemoTenant(params: {
   const config = getAppConfig();
   const now = new Date();
 
+  // Preserve real configured Google Sheet ID / Zapier Catch Hook URL (from .env or saved tenant settings)
+  // so demo resets never overwrite live demo-video integrations back to simulated endpoints.
+  const envSheetId = (process.env.OAKLINE_DEMO_SPREADSHEET_ID || "").trim();
+  const envSheetName = (process.env.OAKLINE_DEMO_SHEET_NAME || "").trim();
+  const envWebhookUrl = (process.env.OAKLINE_DEMO_WEBHOOK_URL || "").trim();
+  const envWebhookSecret = (process.env.OAKLINE_DEMO_WEBHOOK_SECRET || "").trim();
+
+  const existingRealSheetId =
+    tenant.googleSpreadsheetId &&
+    !tenant.googleSpreadsheetId.toLowerCase().startsWith("demo_sheet_")
+      ? tenant.googleSpreadsheetId.trim()
+      : "";
+  const existingRealWebhookUrl =
+    tenant.webhookUrl && !tenant.webhookUrl.toLowerCase().startsWith("demo://zapier/")
+      ? tenant.webhookUrl.trim()
+      : "";
+
+  const targetSpreadsheetId = envSheetId || existingRealSheetId || DEFAULT_DEMO_SPREADSHEET_ID;
+  const targetSheetName = envSheetName || tenant.googleSheetName || DEFAULT_DEMO_SHEET_NAME;
+  const targetWebhookUrl = envWebhookUrl || existingRealWebhookUrl || DEFAULT_DEMO_WEBHOOK_URL;
+  const targetWebhookSecret =
+    envWebhookSecret ||
+    (existingRealWebhookUrl ? tenant.webhookSecret : null) ||
+    DEFAULT_DEMO_WEBHOOK_SECRET;
+
   // 1. Delete existing demo data scoped strictly to this demo tenant
   await db.$transaction(async (tx) => {
     await tx.integrationDelivery.deleteMany({ where: { tenantId: tenant.id } });
@@ -190,11 +215,11 @@ export async function resetAndSeedDemoTenant(params: {
       data: {
         followUpEmailsEnabled: true,
         googleSheetsEnabled: true,
-        googleSpreadsheetId: DEFAULT_DEMO_SPREADSHEET_ID,
-        googleSheetName: DEFAULT_DEMO_SHEET_NAME,
+        googleSpreadsheetId: targetSpreadsheetId,
+        googleSheetName: targetSheetName,
         webhookEnabled: true,
-        webhookUrl: DEFAULT_DEMO_WEBHOOK_URL,
-        webhookSecret: DEFAULT_DEMO_WEBHOOK_SECRET,
+        webhookUrl: targetWebhookUrl,
+        webhookSecret: targetWebhookSecret,
       },
     });
   });
