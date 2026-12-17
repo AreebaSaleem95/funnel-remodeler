@@ -14,6 +14,7 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
+    "db:verify-neon": "tsx scripts/verify-neon.ts",
     "admin:set-password": "tsx scripts/set-admin-password.ts",
     "test": "jest --runInBand",
     "test:unit": "jest --runInBand tests/unit",

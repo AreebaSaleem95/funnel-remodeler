@@ -77,7 +77,8 @@ Required variables:
 | :--- | :--- |
 | `NEXT_PUBLIC_APP_URL` | Public base URL (e.g. `http://localhost:3000` or `https://your-domain.com`) |
 | `DEFAULT_TENANT_SLUG` | Default tenant slug (`oakline-kitchen-bath`) |
-| `DATABASE_URL` | PostgreSQL connection URL for application database |
+| `DATABASE_URL` | Neon PostgreSQL **pooled** connection string (`?sslmode=require&pgbouncer=true`) for application runtime |
+| `DIRECT_URL` | Neon PostgreSQL **direct** (unpooled) connection string (`?sslmode=require`) for Prisma migrations |
 | `TEST_DATABASE_URL` | Separate PostgreSQL database URL for automated integration tests |
 | `EMAIL_LIVE_SENDING` | Safety flag: keep `false` until domain is verified and live sending is approved |
 | `RESEND_API_KEY` | Resend API key (only used when `EMAIL_LIVE_SENDING=true`) |

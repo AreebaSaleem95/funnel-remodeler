@@ -14,8 +14,10 @@ build/
 .env.local
 .env.*.local
 
-# Local isolated PostgreSQL data
+# Local isolated PostgreSQL data & local backups
 .pgdata/
+backups/
+*.dump
 
 # Testing
 coverage/

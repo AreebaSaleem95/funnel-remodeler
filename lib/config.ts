@@ -88,6 +88,11 @@ export function validateProductionEnv(config: AppConfig = getAppConfig()): strin
   const issues: string[] = [];
   if (!process.env.DATABASE_URL || isPlaceholderValue(process.env.DATABASE_URL)) {
     issues.push("DATABASE_URL is missing or uses a placeholder password.");
+  } else if (config.isProduction && !process.env.DATABASE_URL.includes("sslmode=require")) {
+    issues.push("DATABASE_URL should enforce TLS (sslmode=require) for Neon PostgreSQL in production.");
+  }
+  if (config.isProduction && (!process.env.DIRECT_URL || isPlaceholderValue(process.env.DIRECT_URL))) {
+    issues.push("DIRECT_URL should be set to the Neon direct (unpooled) connection string for migrations.");
   }
   if (!isValidProductionSecret(config.sessionSecret, 32)) {
     issues.push("SESSION_SECRET must be a non-placeholder random string of at least 32 characters.");

@@ -14,7 +14,8 @@ Configure all variables in Vercel **Project Settings → Environment Variables**
 | :--- | :---: | :--- |
 | `NEXT_PUBLIC_APP_URL` | Yes | Exact public HTTPS URL (e.g. `https://quotes.clientdomain.com`), no trailing slash |
 | `DEFAULT_TENANT_SLUG` | Yes | Active tenant slug (e.g. `oakline-kitchen-bath` for demo, or contractor slug) |
-| `DATABASE_URL` | Yes | Pooled PostgreSQL 16 TLS URL (`sslmode=require`, PgBouncer/Neon pooler for serverless) |
+| `DATABASE_URL` | Yes | **Neon Pooled** PostgreSQL 16 TLS URL (`-pooler...neon.tech/neondb?sslmode=require&pgbouncer=true`) for serverless runtime |
+| `DIRECT_URL` | Yes | **Neon Direct** (unpooled) PostgreSQL 16 TLS URL (`...neon.tech/neondb?sslmode=require`) used by `prisma migrate deploy` |
 | `SESSION_SECRET` | Yes | `openssl rand -hex 48` (≥ 32 chars; non-placeholder; enforced fail-closed in production) |
 | `CRON_SECRET` | Yes | `openssl rand -hex 32` (≥ 16 chars; Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`) |
 | `BOOKING_WEBHOOK_SECRET` | Yes | `openssl rand -hex 32` (exact secret configured in Cal.com webhook settings) |
@@ -42,19 +43,19 @@ Configure all variables in Vercel **Project Settings → Environment Variables**
 
 ---
 
-## 3. Database Migration Instructions
+## 3. Neon PostgreSQL Migration & Verification Instructions
 
-Run migrations **before** switching production traffic or enabling Cron:
+Run migrations **before** switching production traffic or enabling Cron (`prisma/schema.prisma` automatically uses `DIRECT_URL` for migrations and `DATABASE_URL` for pooled runtime queries):
 
 ```bash
-# 1. Verify target database identity before migrating
-psql "$DIRECT_DATABASE_URL" -c "SELECT current_database(), current_user;"
+# 1. Apply committed Prisma migrations non-destructively (uses DIRECT_URL)
+npx prisma migrate deploy
 
-# 2. Apply committed Prisma migrations non-destructively
-DATABASE_URL="$DIRECT_DATABASE_URL" npx prisma migrate deploy
+# 2. Verify migration status
+npx prisma migrate status
 
-# 3. Verify migration status
-DATABASE_URL="$DIRECT_DATABASE_URL" npx prisma migrate status
+# 3. Run non-destructive Neon connectivity, schema & rolled-back CRUD probe
+npm run db:verify-neon
 ```
 
 - Never run `prisma migrate dev`, `prisma db push --force-reset`, or `prisma migrate reset` against production.
