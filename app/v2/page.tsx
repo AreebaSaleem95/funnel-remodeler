@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { EditorialLandingV2 } from "@/components/v2/EditorialLandingV2";
-import { resolveTenantBySlug, toPublicTenantConfig } from "@/lib/tenant/resolver";
+import { resolveTenantBySlugSafe, toPublicTenantConfig } from "@/lib/tenant/resolver";
 import "./v2.css";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Version2HomePage() {
-  const tenantRecord = await resolveTenantBySlug();
+  const tenantRecord = await resolveTenantBySlugSafe();
   const tenant = tenantRecord
     ? toPublicTenantConfig(tenantRecord)
     : {

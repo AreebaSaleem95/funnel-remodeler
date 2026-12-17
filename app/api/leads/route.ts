@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/session";
-import { prisma } from "@/lib/db";
+import { classifyDatabaseError, prisma } from "@/lib/db";
 import { createQuoteLead } from "@/lib/leads";
 import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { resolveTenantBySlug } from "@/lib/tenant/resolver";
@@ -34,12 +34,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const tenant = await resolveTenantBySlug(parsed.data.tenantSlug);
-  if (!tenant) {
-    return NextResponse.json({ error: "Remodeling contractor configuration not found." }, { status: 404 });
-  }
-
   try {
+    const tenant = await resolveTenantBySlug(parsed.data.tenantSlug);
+    if (!tenant) {
+      return NextResponse.json(
+        { error: "Remodeling contractor configuration not found." },
+        { status: 404 },
+      );
+    }
+
     const result = await createQuoteLead({
       tenant,
       input: parsed.data,
@@ -60,7 +63,17 @@ export async function POST(request: Request) {
       { status: result.duplicate ? 200 : 201 },
     );
   } catch (err) {
-    console.error("[POST /api/leads] Failed to save lead:", err);
+    const dbInfo = classifyDatabaseError(err);
+    console.error(`[POST /api/leads] Failed to save lead (code=${dbInfo.code}):`, err);
+    if (dbInfo.isDatabaseUnavailable) {
+      return NextResponse.json(
+        {
+          error:
+            "Our quote service is temporarily unavailable while the database is offline. Please try again shortly.",
+        },
+        { status: 503 },
+      );
+    }
     return NextResponse.json(
       { error: "Unable to process your quote request right now. Please try again." },
       { status: 500 },

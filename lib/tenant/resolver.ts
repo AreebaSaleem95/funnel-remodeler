@@ -1,6 +1,6 @@
 import type { PrismaClient, Tenant } from "@prisma/client";
 import { getAppConfig } from "@/lib/config";
-import { prisma } from "@/lib/db";
+import { classifyDatabaseError, prisma } from "@/lib/db";
 
 export interface PublicTenantConfig {
   id: string;
@@ -25,6 +25,26 @@ export async function resolveTenantBySlug(
   });
 }
 
+/**
+ * Safe variant for public Server Components (`/`, `/quote`, `/v2`, `/thank-you`, `/demo-booking`).
+ * Prevents an unreachable or uninitialized PostgreSQL database from crashing SSR with HTTP 500,
+ * while logging a sanitized error code server-side for production diagnostics.
+ */
+export async function resolveTenantBySlugSafe(
+  slug?: string | null,
+  db: PrismaClient = prisma,
+): Promise<Tenant | null> {
+  try {
+    return await resolveTenantBySlug(slug, db);
+  } catch (err) {
+    const info = classifyDatabaseError(err);
+    console.error(
+      `[tenant/resolver] Database lookup unavailable during SSR (code=${info.code}, name=${info.name}). Falling back to default public tenant config.`,
+    );
+    return null;
+  }
+}
+
 export function toPublicTenantConfig(tenant: Tenant): PublicTenantConfig {
   return {
     id: tenant.id,
@@ -35,7 +55,7 @@ export function toPublicTenantConfig(tenant: Tenant): PublicTenantConfig {
     accentColor: tenant.accentColor,
     bookingUrl: tenant.bookingUrl,
     phone: tenant.phone || "(512) 555-0194",
-    serviceArea: tenant.serviceArea || "Greater Austin & Central Texas (Demo Service Area)",
+    serviceArea: tenant.serviceArea || "Greater Austin & Central Texas",
     isDemo: tenant.isDemo,
   };
 }

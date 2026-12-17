@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Calendar, CheckCircle2, Mail } from "lucide-react";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
-import { resolveTenantBySlug, toPublicTenantConfig } from "@/lib/tenant/resolver";
+import { resolveTenantBySlugSafe, toPublicTenantConfig } from "@/lib/tenant/resolver";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export default async function ThankYouPage(props: {
   searchParams: Promise<{ leadId?: string; name?: string; bookingUrl?: string }>;
 }) {
   const searchParams = await props.searchParams;
-  const tenantRecord = await resolveTenantBySlug();
+  const tenantRecord = await resolveTenantBySlugSafe();
   const tenant = tenantRecord
     ? toPublicTenantConfig(tenantRecord)
     : {

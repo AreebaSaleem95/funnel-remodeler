@@ -14,7 +14,10 @@ import {
 } from "@/lib/auth/session";
 import fs from "fs";
 import path from "path";
+import type { PrismaClient } from "@prisma/client";
 import { verifyWebhookSignature } from "@/lib/booking";
+import { classifyDatabaseError } from "@/lib/db";
+import { resolveTenantBySlugSafe } from "@/lib/tenant/resolver";
 import { canSendLiveEmails, isValidProductionSecret, validateProductionEnv } from "@/lib/config";
 import { checkRateLimit, resetRateLimits } from "@/lib/rate-limit";
 import {
@@ -322,5 +325,34 @@ describe("Security Primitives (Passwords, Sessions, Webhooks, Rate Limiting)", (
     expect(dayOfMonth).toBe("*");
     expect(month).toBe("*");
     expect(dayOfWeek).toBe("*");
+  });
+
+  it("handles database initialization failures safely during SSR without unhandled exceptions", async () => {
+    const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const brokenDb = {
+      tenant: {
+        findFirst: async () => {
+          const e = new Error("Can't reach database server at secret-host:5432") as Error & {
+            code?: string;
+          };
+          e.name = "PrismaClientInitializationError";
+          e.code = "P1001";
+          throw e;
+        },
+      },
+    } as unknown as PrismaClient;
+
+    const result = await resolveTenantBySlugSafe("oakline-kitchen-bath", brokenDb);
+    expect(result).toBeNull();
+    expect(errSpy).toHaveBeenCalled();
+    const logged = String(errSpy.mock.calls[0]?.[0] || "");
+    expect(logged).toContain("P1001");
+    expect(logged).not.toContain("secret-host");
+
+    const info = classifyDatabaseError({ name: "PrismaClientKnownRequestError", code: "P2021" });
+    expect(info.isDatabaseUnavailable).toBe(true);
+    expect(info.code).toBe("P2021");
+
+    errSpy.mockRestore();
   });
 });

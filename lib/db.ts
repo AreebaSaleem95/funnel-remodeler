@@ -10,6 +10,45 @@ export const prisma =
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+// Reuse a single PrismaClient instance across hot reloads and warm Vercel serverless invocations
+globalForPrisma.prisma = prisma;
+
+export interface SafeDatabaseErrorInfo {
+  code: string;
+  name: string;
+  isDatabaseUnavailable: boolean;
+}
+
+/**
+ * Extracts ONLY non-sensitive Prisma error codes/names for logs and health diagnostics.
+ * Never returns connection strings, credentials, hostnames, or raw SQL parameters.
+ */
+export function classifyDatabaseError(err: unknown): SafeDatabaseErrorInfo {
+  if (!process.env.DATABASE_URL || !process.env.DATABASE_URL.trim()) {
+    return {
+      code: "MISSING_DATABASE_URL",
+      name: "ConfigurationError",
+      isDatabaseUnavailable: true,
+    };
+  }
+
+  const record =
+    typeof err === "object" && err !== null
+      ? (err as { code?: unknown; name?: unknown })
+      : null;
+  const name = typeof record?.name === "string" ? record.name : "UnknownError";
+  const code = typeof record?.code === "string" ? record.code : name;
+
+  const isDatabaseUnavailable =
+    name === "PrismaClientInitializationError" ||
+    name === "PrismaClientRustPanicError" ||
+    code === "P1000" ||
+    code === "P1001" ||
+    code === "P1002" ||
+    code === "P1003" ||
+    code === "P1017" ||
+    code === "P2021" ||
+    code === "P2022";
+
+  return { code, name, isDatabaseUnavailable };
 }

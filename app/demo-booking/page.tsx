@@ -2,8 +2,8 @@ import Link from "next/link";
 import { DemoBookingClient } from "@/components/demo/DemoBookingClient";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
-import { prisma } from "@/lib/db";
-import { resolveTenantBySlug, toPublicTenantConfig } from "@/lib/tenant/resolver";
+import { classifyDatabaseError, prisma } from "@/lib/db";
+import { resolveTenantBySlugSafe, toPublicTenantConfig } from "@/lib/tenant/resolver";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ export default async function DemoBookingPage(props: {
   searchParams: Promise<{ leadId?: string; name?: string }>;
 }) {
   const searchParams = await props.searchParams;
-  const tenantRecord = await resolveTenantBySlug();
+  const tenantRecord = await resolveTenantBySlugSafe();
   const tenant = tenantRecord
     ? toPublicTenantConfig(tenantRecord)
     : {
@@ -28,13 +28,19 @@ export default async function DemoBookingPage(props: {
       };
 
   const leadId = (searchParams.leadId || "").trim();
-  const lead =
-    leadId && tenant.isDemo
-      ? await prisma.lead.findFirst({
-          where: { id: leadId, tenantId: tenant.id },
-          select: { id: true, fullName: true },
-        })
-      : null;
+  let lead: { id: string; fullName: string } | null = null;
+  if (leadId && tenant.isDemo) {
+    try {
+      lead = await prisma.lead.findFirst({
+        where: { id: leadId, tenantId: tenant.id },
+        select: { id: true, fullName: true },
+      });
+    } catch (err) {
+      const info = classifyDatabaseError(err);
+      console.error(`[demo-booking] Lead lookup unavailable (code=${info.code}).`);
+      lead = null;
+    }
+  }
 
   return (
     <div className="flex min-h-screen flex-col">

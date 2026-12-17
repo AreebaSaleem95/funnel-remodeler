@@ -1,12 +1,12 @@
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { QuoteRequestForm } from "@/components/quote-form/QuoteRequestForm";
-import { resolveTenantBySlug, toPublicTenantConfig } from "@/lib/tenant/resolver";
+import { resolveTenantBySlugSafe, toPublicTenantConfig } from "@/lib/tenant/resolver";
 
 export const dynamic = "force-dynamic";
 
 export default async function QuotePage() {
-  const tenantRecord = await resolveTenantBySlug();
+  const tenantRecord = await resolveTenantBySlugSafe();
   const tenant = tenantRecord
     ? toPublicTenantConfig(tenantRecord)
     : {

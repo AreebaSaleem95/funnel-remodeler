@@ -5,7 +5,7 @@ import {
   createSessionToken,
   verifyPassword,
 } from "@/lib/auth/session";
-import { prisma } from "@/lib/db";
+import { classifyDatabaseError, prisma } from "@/lib/db";
 import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { adminLoginSchema } from "@/lib/validation";
 
@@ -31,10 +31,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid email or password format." }, { status: 400 });
   }
 
-  const user = await prisma.adminUser.findUnique({
-    where: { email: parsed.data.email },
-    include: { tenant: { select: { id: true, name: true, slug: true, isActive: true, isDemo: true } } },
-  });
+  let user;
+  try {
+    user = await prisma.adminUser.findUnique({
+      where: { email: parsed.data.email },
+      include: {
+        tenant: { select: { id: true, name: true, slug: true, isActive: true, isDemo: true } },
+      },
+    });
+  } catch (err) {
+    const dbInfo = classifyDatabaseError(err);
+    console.error(`[POST /api/auth/login] Database error (code=${dbInfo.code}).`);
+    return NextResponse.json(
+      { error: "Authentication service is temporarily unavailable. Check database connection." },
+      { status: 503 },
+    );
+  }
 
   if (!user || !user.isActive || !user.tenant.isActive) {
     return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
@@ -44,13 +56,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
   }
 
-  const token = createSessionToken({
-    userId: user.id,
-    tenantId: user.tenantId,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-  });
+  let token: string;
+  try {
+    token = createSessionToken({
+      userId: user.id,
+      tenantId: user.tenantId,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    });
+  } catch (err) {
+    console.error("[POST /api/auth/login] Session token configuration error:", err);
+    return NextResponse.json(
+      { error: "Server session configuration is incomplete (SESSION_SECRET required)." },
+      { status: 500 },
+    );
+  }
 
   const response = NextResponse.json({
     success: true,
