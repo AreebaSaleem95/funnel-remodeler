@@ -41,14 +41,31 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     const dbInfo = classifyDatabaseError(err);
-    console.error(`[POST /api/auth/login] Database error (code=${dbInfo.code}).`);
+    console.error(
+      `[POST /api/auth/login] Database error (code=${dbInfo.code}, name=${dbInfo.name}, schemaMissing=${dbInfo.isSchemaMissing}).`,
+    );
+    if (dbInfo.isSchemaMissing) {
+      return NextResponse.json(
+        {
+          error:
+            "Authentication service is unavailable because database migrations have not been applied.",
+        },
+        { status: 503 },
+      );
+    }
+    if (dbInfo.isDatabaseUnavailable) {
+      return NextResponse.json(
+        { error: "Authentication service is temporarily unavailable. Check database connection." },
+        { status: 503 },
+      );
+    }
     return NextResponse.json(
-      { error: "Authentication service is temporarily unavailable. Check database connection." },
-      { status: 503 },
+      { error: "Unable to complete sign-in right now. Please try again." },
+      { status: 500 },
     );
   }
 
-  if (!user || !user.isActive || !user.tenant.isActive) {
+  if (!user || !user.isActive || !user.tenant || !user.tenant.isActive) {
     return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
   }
 

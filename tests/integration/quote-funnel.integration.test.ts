@@ -1,4 +1,5 @@
 import { PrismaClient, type Tenant } from "@prisma/client";
+import { createSessionToken, hashPassword, verifyPassword, verifySessionToken } from "@/lib/auth/session";
 import { processUnsubscribeToken, updateLeadBookingStatus } from "@/lib/booking";
 import { createQuoteLead } from "@/lib/leads";
 import type { EmailSendPayload, EmailTransport } from "@/lib/resend";
@@ -597,5 +598,99 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
     expect(result.lead.emailConsent).toBe(false);
     // Owner alert still executes (email-confirm step removed)
     expect(sent).toHaveLength(1);
+  });
+
+  it("AUTH: authenticates tenant admin with PBKDF2 hash, rejects wrong password, and enforces tenant isolation", async () => {
+    const oaklineAdmin = await testDb.adminUser.create({
+      data: {
+        tenantId: oaklineTenant.id,
+        email: "admin@oaklinekitchenbath.example.com",
+        name: "Oakline Admin",
+        passwordHash: hashPassword("OaklineStrongPass2026!"),
+        role: "owner",
+        isActive: true,
+      },
+    });
+
+    await testDb.adminUser.create({
+      data: {
+        tenantId: summitTenant.id,
+        email: "admin@summitbath.example.com",
+        name: "Summit Admin",
+        passwordHash: hashPassword("SummitStrongPass2026!"),
+        role: "owner",
+        isActive: true,
+      },
+    });
+
+    const found = await testDb.adminUser.findUnique({
+      where: { email: "admin@oaklinekitchenbath.example.com" },
+      include: {
+        tenant: { select: { id: true, name: true, slug: true, isActive: true, isDemo: true } },
+      },
+    });
+
+    expect(found).not.toBeNull();
+    expect(found!.tenant.id).toBe(oaklineTenant.id);
+    expect(found!.tenant.isActive).toBe(true);
+    expect(verifyPassword("OaklineStrongPass2026!", found!.passwordHash)).toBe(true);
+    expect(verifyPassword("WrongPassword123!", found!.passwordHash)).toBe(false);
+
+    const token = createSessionToken({
+      userId: found!.id,
+      tenantId: found!.tenantId,
+      email: found!.email,
+      name: found!.name,
+      role: found!.role,
+    });
+    const session = verifySessionToken(token);
+    expect(session).not.toBeNull();
+    expect(session!.tenantId).toBe(oaklineTenant.id);
+    expect(session!.userId).toBe(oaklineAdmin.id);
+
+    // Seed one lead per tenant and verify session tenantId cannot read the other tenant's leads
+    const { transport } = createMockTransport();
+    await createQuoteLead({
+      db: testDb,
+      transport,
+      tenant: oaklineTenant,
+      input: {
+        fullName: "Oakline Homeowner",
+        email: "homeowner.oakline@example.com",
+        phone: "5125550111",
+        zipCode: "78701",
+        projectType: "kitchen",
+        propertyType: "single_family",
+        budget: "$30,000–$50,000",
+        projectTimeline: "1_3_months",
+        projectDescription: "Kitchen island remodel.",
+        emailConsent: true,
+        companyWebsite: "",
+      },
+    });
+    await createQuoteLead({
+      db: testDb,
+      transport,
+      tenant: summitTenant,
+      input: {
+        fullName: "Summit Homeowner",
+        email: "homeowner.summit@example.com",
+        phone: "3035550122",
+        zipCode: "80202",
+        projectType: "bathroom",
+        propertyType: "single_family",
+        budget: "$15,000–$30,000",
+        projectTimeline: "immediately",
+        projectDescription: "Primary shower upgrade.",
+        emailConsent: true,
+        companyWebsite: "",
+      },
+    });
+
+    const visibleLeads = await testDb.lead.findMany({
+      where: { tenantId: session!.tenantId },
+    });
+    expect(visibleLeads).toHaveLength(1);
+    expect(visibleLeads[0].email).toBe("homeowner.oakline@example.com");
   });
 });

@@ -26,9 +26,13 @@ export function hashPassword(password: string): string {
 }
 
 export function verifyPassword(password: string, storedHash: string): boolean {
+  if (!password || !storedHash) return false;
   const parts = storedHash.split("$");
   if (parts.length !== 3 || parts[0] !== "pbkdf2_sha256") return false;
   const [, salt, expectedHex] = parts;
+  if (!salt || !expectedHex || expectedHex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(expectedHex)) {
+    return false;
+  }
   const actualHex = crypto
     .pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, PBKDF2_KEYLEN, PBKDF2_DIGEST)
     .toString("hex");

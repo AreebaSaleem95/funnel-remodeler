@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/session";
-import { prisma } from "@/lib/db";
+import { classifyDatabaseError, prisma } from "@/lib/db";
 
 export async function GET() {
   const session = await getAdminSession();
@@ -8,10 +8,22 @@ export async function GET() {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
 
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: session.tenantId },
-    select: { id: true, name: true, slug: true, isDemo: true, bookingUrl: true },
-  });
+  let tenant;
+  try {
+    tenant = await prisma.tenant.findUnique({
+      where: { id: session.tenantId },
+      select: { id: true, name: true, slug: true, isDemo: true, bookingUrl: true },
+    });
+  } catch (err) {
+    const dbInfo = classifyDatabaseError(err);
+    console.error(
+      `[GET /api/auth/me] Database error (code=${dbInfo.code}, name=${dbInfo.name}).`,
+    );
+    return NextResponse.json(
+      { authenticated: false, error: "Database unavailable while loading session." },
+      { status: 503 },
+    );
+  }
 
   return NextResponse.json({
     authenticated: true,

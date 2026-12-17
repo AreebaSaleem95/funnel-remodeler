@@ -21,7 +21,7 @@ async function main() {
   const email = (process.env.ADMIN_EMAIL || process.env.SEED_ADMIN_EMAIL || "")
     .trim()
     .toLowerCase();
-  const password = (process.env.ADMIN_PASSWORD || "").trim();
+  const password = (process.env.ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD || "").trim();
   const tenantSlug = (
     process.env.ADMIN_TENANT_SLUG ||
     process.env.DEFAULT_TENANT_SLUG ||

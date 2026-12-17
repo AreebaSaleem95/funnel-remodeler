@@ -64,7 +64,18 @@ export async function POST(request: Request) {
     );
   } catch (err) {
     const dbInfo = classifyDatabaseError(err);
-    console.error(`[POST /api/leads] Failed to save lead (code=${dbInfo.code}):`, err);
+    console.error(
+      `[POST /api/leads] Failed to save lead (code=${dbInfo.code}, name=${dbInfo.name}, schemaMissing=${dbInfo.isSchemaMissing}).`,
+    );
+    if (dbInfo.isSchemaMissing) {
+      return NextResponse.json(
+        {
+          error:
+            "Our quote service is temporarily unavailable while database setup is being finalized. Please try again shortly.",
+        },
+        { status: 503 },
+      );
+    }
     if (dbInfo.isDatabaseUnavailable) {
       return NextResponse.json(
         {

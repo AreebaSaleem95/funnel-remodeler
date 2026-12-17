@@ -17,6 +17,7 @@ export interface SafeDatabaseErrorInfo {
   code: string;
   name: string;
   isDatabaseUnavailable: boolean;
+  isSchemaMissing: boolean;
 }
 
 /**
@@ -29,6 +30,7 @@ export function classifyDatabaseError(err: unknown): SafeDatabaseErrorInfo {
       code: "MISSING_DATABASE_URL",
       name: "ConfigurationError",
       isDatabaseUnavailable: true,
+      isSchemaMissing: false,
     };
   }
 
@@ -39,16 +41,17 @@ export function classifyDatabaseError(err: unknown): SafeDatabaseErrorInfo {
   const name = typeof record?.name === "string" ? record.name : "UnknownError";
   const code = typeof record?.code === "string" ? record.code : name;
 
+  const isSchemaMissing = code === "P2021" || code === "P2022";
+
   const isDatabaseUnavailable =
+    isSchemaMissing ||
     name === "PrismaClientInitializationError" ||
     name === "PrismaClientRustPanicError" ||
     code === "P1000" ||
     code === "P1001" ||
     code === "P1002" ||
     code === "P1003" ||
-    code === "P1017" ||
-    code === "P2021" ||
-    code === "P2022";
+    code === "P1017";
 
-  return { code, name, isDatabaseUnavailable };
+  return { code, name, isDatabaseUnavailable, isSchemaMissing };
 }

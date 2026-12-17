@@ -365,7 +365,24 @@ describe("Security Primitives (Passwords, Sessions, Webhooks, Rate Limiting)", (
 
     const info = classifyDatabaseError({ name: "PrismaClientKnownRequestError", code: "P2021" });
     expect(info.isDatabaseUnavailable).toBe(true);
+    expect(info.isSchemaMissing).toBe(true);
     expect(info.code).toBe("P2021");
+
+    const connInfo = classifyDatabaseError({
+      name: "PrismaClientInitializationError",
+      code: "P1001",
+    });
+    expect(connInfo.isDatabaseUnavailable).toBe(true);
+    expect(connInfo.isSchemaMissing).toBe(false);
+
+    const otherInfo = classifyDatabaseError(new Error("Unexpected validation bug"));
+    expect(otherInfo.isDatabaseUnavailable).toBe(false);
+    expect(otherInfo.isSchemaMissing).toBe(false);
+
+    // Malformed password hashes must fail closed without throwing
+    expect(verifyPassword("StrongPassword2026!", "")).toBe(false);
+    expect(verifyPassword("StrongPassword2026!", "pbkdf2_sha256$salt$not-valid-hex!")).toBe(false);
+    expect(verifyPassword("StrongPassword2026!", "bcrypt$invalid")).toBe(false);
 
     errSpy.mockRestore();
   });
