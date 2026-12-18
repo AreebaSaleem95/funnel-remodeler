@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, MapPin, ShieldCheck } from "lucide-react";
 import type {
@@ -12,6 +12,7 @@ import type {
 
 interface QuoteRequestFormProps {
   tenantSlug: string;
+  tenantName?: string;
   primaryColor?: string;
   isDemo?: boolean;
 }
@@ -70,12 +71,13 @@ const DEMO_SAMPLE_PROFILES = [
   {
     fullName: "Olivia Reynolds",
     phone: "(512) 555-0192",
-    zipCode: "78704",
-    city: "Austin",
+    zipCode: "80102",
+    city: "Bennett, Colorado",
+    state: "CO",
     projectType: "kitchen" as const,
     propertyType: "house" as const,
-    budget: "$30,000–$50,000" as const,
-    projectTimeline: "1_3_months" as const,
+    budget: "$5,000–$15,000" as const,
+    projectTimeline: "immediately" as const,
     projectDescription:
       "[DEMO] White oak island cabinetry, quartz counters, and recessed lighting.",
   },
@@ -83,11 +85,12 @@ const DEMO_SAMPLE_PROFILES = [
     fullName: "Nathaniel Brooks",
     phone: "(512) 555-0147",
     zipCode: "78731",
-    city: "Austin",
+    city: "Austin, Texas",
+    state: "TX",
     projectType: "bathroom" as const,
     propertyType: "house" as const,
     budget: "$15,000–$30,000" as const,
-    projectTimeline: "immediately" as const,
+    projectTimeline: "within_1_month" as const,
     projectDescription:
       "[DEMO] Primary walk-in frameless shower and double vanity.",
   },
@@ -95,7 +98,8 @@ const DEMO_SAMPLE_PROFILES = [
     fullName: "Elena Morales",
     phone: "(512) 555-0168",
     zipCode: "78745",
-    city: "Round Rock",
+    city: "Austin, Texas",
+    state: "TX",
     projectType: "full_home" as const,
     propertyType: "house" as const,
     budget: "$50,000+" as const,
@@ -114,10 +118,33 @@ interface FieldErrors {
   fullName?: string;
   email?: string;
   phone?: string;
+  emailConsent?: string;
+}
+
+function parseCityAndState(
+  cityInput: string,
+  lookedUpState: string,
+): { city?: string; state?: string } {
+  const trimmed = cityInput.trim();
+  if (!trimmed) {
+    return { city: undefined, state: lookedUpState || undefined };
+  }
+  const parts = trimmed.split(",").map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    return {
+      city: parts[0],
+      state: lookedUpState || parts[1],
+    };
+  }
+  return {
+    city: trimmed,
+    state: lookedUpState || undefined,
+  };
 }
 
 export function QuoteRequestForm({
   tenantSlug,
+  tenantName = "Oakline Kitchen & Bath",
   primaryColor = "#2F4F46",
   isDemo = false,
 }: QuoteRequestFormProps) {
@@ -137,21 +164,74 @@ export function QuoteRequestForm({
     "",
   );
 
-  // Step 3: Location
+  // Step 3: Location (ZIP required, City auto-filled from Zippopotam & editable; NO street address)
   const [zipCode, setZipCode] = useState("");
   const [city, setCity] = useState("");
+  const [stateCode, setStateCode] = useState("");
+  const [zipLookupStatus, setZipLookupStatus] = useState<"idle" | "loading" | "found" | "not_found">(
+    "idle",
+  );
+  const lastLookedUpZipRef = useRef("");
 
   // Step 4: Contact Information
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
   const [projectDescription, setProjectDescription] = useState("");
-  const [emailConsent, setEmailConsent] = useState(true);
+  const [emailConsent, setEmailConsent] = useState(false); // STEP 1: MUST be unticked by default
   const [companyWebsite, setCompanyWebsite] = useState(""); // Anti-spam honeypot
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  // STEP 2: Automatically populate City + State when user completes a 5-digit US ZIP code
+  useEffect(() => {
+    const cleanZip = zipCode.trim().slice(0, 5);
+    if (!/^\d{5}$/.test(cleanZip)) {
+      if (cleanZip.length < 5) {
+        lastLookedUpZipRef.current = "";
+        setZipLookupStatus("idle");
+      }
+      return;
+    }
+    if (lastLookedUpZipRef.current === cleanZip) return;
+
+    const controller = new AbortController();
+    setZipLookupStatus("loading");
+
+    fetch(`/api/zip-lookup?zip=${encodeURIComponent(cleanZip)}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : { found: false }))
+      .then(
+        (data: {
+          found?: boolean;
+          display?: string;
+          city?: string;
+          state?: string;
+          stateAbbreviation?: string;
+        }) => {
+          lastLookedUpZipRef.current = cleanZip;
+          if (data.found && data.display) {
+            setCity(data.display);
+            setStateCode(data.stateAbbreviation || data.state || "");
+            setZipLookupStatus("found");
+          } else {
+            setStateCode("");
+            setZipLookupStatus("not_found");
+          }
+        },
+      )
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setZipLookupStatus("not_found");
+        }
+      });
+
+    return () => controller.abort();
+  }, [zipCode]);
 
   function clearFieldError(field: keyof FieldErrors) {
     setFieldErrors((prev) => {
@@ -214,9 +294,16 @@ export function QuoteRequestForm({
     if (!(digits.length === 10 || (digits.length === 11 && digits.startsWith("1")))) {
       errs.phone = "Please enter a valid 10-digit US phone number.";
     }
+    if (!emailConsent) {
+      errs.emailConsent = "Please tick the consent box so we can contact you about your request.";
+    }
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) {
-      setError("Please check the highlighted contact fields below.");
+      setError(
+        errs.emailConsent && Object.keys(errs).length === 1
+          ? errs.emailConsent
+          : "Please check the highlighted contact fields below.",
+      );
       return false;
     }
     setError(null);
@@ -251,12 +338,15 @@ export function QuoteRequestForm({
     setBudget(sample.budget);
     setProjectTimeline(sample.projectTimeline);
     setZipCode(sample.zipCode);
+    lastLookedUpZipRef.current = sample.zipCode;
     setCity(sample.city);
+    setStateCode(sample.state);
     setFullName(sample.fullName);
     setPhone(sample.phone);
     setEmail(`${sample.fullName.toLowerCase().replace(/\s+/g, ".")}.demo.${stamp}@example.com`);
     setProjectDescription(sample.projectDescription);
-    setEmailConsent(true);
+    setEmailConsent(false); // Keep consent unticked so homeowner/demo presenter ticks it explicitly
+    setWhatsappOptIn(false);
     setError(null);
     setFieldErrors({});
     setStep(4);
@@ -289,6 +379,7 @@ export function QuoteRequestForm({
 
     try {
       const searchParams = new URLSearchParams(window.location.search);
+      const parsedLocation = parseCityAndState(city, stateCode);
       const response = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -298,13 +389,15 @@ export function QuoteRequestForm({
           email: email.trim(),
           phone: phone.trim(),
           zipCode: zipCode.trim(),
-          city: city.trim() || undefined,
+          city: parsedLocation.city,
+          state: parsedLocation.state,
           projectType,
           propertyType,
           budget,
           projectTimeline,
           projectDescription: projectDescription.trim(),
           emailConsent,
+          whatsappOptIn,
           companyWebsite,
           landingPageUrl: window.location.href,
           utmSource: searchParams.get("utm_source") || undefined,
@@ -716,17 +809,24 @@ export function QuoteRequestForm({
 
             <div>
               <label htmlFor="city" className="block text-sm font-medium text-[#1C2321]">
-                City <span className="font-normal text-[#6B7280]">(Optional)</span>
+                City <span className="font-normal text-[#6B7280]">(Auto-filled from ZIP, editable)</span>
               </label>
               <input
                 id="city"
                 name="city"
                 type="text"
                 autoComplete="address-level2"
-                placeholder="e.g. Austin"
+                placeholder={
+                  zipLookupStatus === "loading" ? "Looking up city..." : "e.g. Bennett, Colorado"
+                }
                 maxLength={80}
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
+                onChange={(e) => {
+                  setCity(e.target.value);
+                  if (!e.target.value.includes(",")) {
+                    setStateCode("");
+                  }
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -735,6 +835,14 @@ export function QuoteRequestForm({
                 }}
                 className="mt-1.5 min-h-[46px] w-full rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2.5 text-base text-[#1C2321] placeholder:text-[#9CA3AF] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20 sm:text-sm"
               />
+              {zipLookupStatus === "loading" && (
+                <p className="mt-1 text-xs text-[#5C6662]">Looking up city for ZIP {zipCode.trim()}...</p>
+              )}
+              {zipLookupStatus === "not_found" && (
+                <p className="mt-1 text-xs text-[#6B7280]">
+                  Could not auto-fill this ZIP — please enter your city.
+                </p>
+              )}
             </div>
           </div>
 
@@ -879,6 +987,20 @@ export function QuoteRequestForm({
                 {fieldErrors.phone && (
                   <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.phone}</p>
                 )}
+                <label
+                  htmlFor="whatsappOptIn"
+                  className="mt-2.5 flex cursor-pointer items-center gap-2 text-xs font-medium text-[#374151]"
+                >
+                  <input
+                    id="whatsappOptIn"
+                    name="whatsappOptIn"
+                    type="checkbox"
+                    checked={whatsappOptIn}
+                    onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                    className="h-4 w-4 rounded border-[#D4D4CE] text-[#2F4F46]"
+                  />
+                  <span>Message me on WhatsApp instead of text</span>
+                </label>
               </div>
             </div>
 
@@ -901,18 +1023,39 @@ export function QuoteRequestForm({
               />
             </div>
 
-            <label className="flex items-start gap-2.5 text-xs leading-relaxed text-[#4B5563]">
-              <input
-                type="checkbox"
-                checked={emailConsent}
-                onChange={(e) => setEmailConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-[#D4D4CE] text-[#2F4F46]"
-              />
-              <span>
-                I agree to be contacted by phone, text, or email regarding my remodeling request
-                and consultation. You can opt out at any time.
-              </span>
-            </label>
+            <div>
+              <label
+                htmlFor="emailConsent"
+                className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-xs leading-relaxed ${
+                  fieldErrors.emailConsent
+                    ? "border-red-300 bg-red-50/70 text-red-900"
+                    : "border-[#E5E4DF] bg-[#FAF9F6] text-[#374151]"
+                }`}
+              >
+                <input
+                  id="emailConsent"
+                  name="emailConsent"
+                  type="checkbox"
+                  required
+                  aria-invalid={Boolean(fieldErrors.emailConsent)}
+                  checked={emailConsent}
+                  onChange={(e) => {
+                    setEmailConsent(e.target.checked);
+                    clearFieldError("emailConsent");
+                    if (e.target.checked) setError(null);
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#D4D4CE] text-[#2F4F46]"
+                />
+                <span>
+                  I agree that {tenantName} may contact me by phone, text, email or WhatsApp about
+                  my request. Message and data rates may apply. Reply STOP to opt out.{" "}
+                  <span className="text-red-600">*</span>
+                </span>
+              </label>
+              {fieldErrors.emailConsent && (
+                <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.emailConsent}</p>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col-reverse items-center justify-between gap-3 pt-2 sm:flex-row">

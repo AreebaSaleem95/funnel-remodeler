@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getAppConfig, isValidProductionSecret } from "@/lib/config";
 import { processPendingDeliveries } from "@/lib/integrations/delivery-service";
+import { processUncontactedOwnerReminders } from "@/lib/notifications/owner-alerts";
 import { processDueFollowUps } from "@/lib/scheduler/follow-up-scheduler";
 import { processDueVisitReminders } from "@/lib/scheduler/visit-reminders";
 
@@ -30,10 +31,11 @@ async function handleCron(request: Request) {
   const batchSize = Number.isNaN(rawBatch) ? 25 : Math.min(Math.max(rawBatch, 1), 100);
 
   try {
-    const [stats, deliveryStats, visitReminderStats] = await Promise.all([
+    const [stats, deliveryStats, visitReminderStats, ownerReminderStats] = await Promise.all([
       processDueFollowUps({ batchSize }),
       processPendingDeliveries({ batchSize }),
       processDueVisitReminders({ batchSize }),
+      processUncontactedOwnerReminders({ batchSize }),
     ]);
     return NextResponse.json({
       success: true,
@@ -41,6 +43,7 @@ async function handleCron(request: Request) {
       stats,
       deliveryStats,
       visitReminderStats,
+      ownerReminderStats,
     });
   } catch (err) {
     console.error("[cron/follow-ups] Execution failed:", err);

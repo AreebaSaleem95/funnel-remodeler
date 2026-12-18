@@ -17,6 +17,10 @@ import {
   type DeliveryBatchResult,
   type DeliveryExecutors,
 } from "@/lib/integrations/delivery-service";
+import {
+  sendHomeownerWhatsAppWelcome,
+  type ChannelDispatchResult,
+} from "@/lib/notifications/channels";
 import type { EmailTransport } from "@/lib/resend";
 import { scheduleFollowUpsForLead } from "@/lib/scheduler/follow-up-scheduler";
 import {
@@ -34,6 +38,7 @@ export interface CreateLeadResult {
   deliveryBatch?: DeliveryBatchResult;
   customerEmail?: SendAndLogEmailOutcome;
   ownerEmail?: SendAndLogEmailOutcome;
+  whatsappWelcome?: ChannelDispatchResult;
 }
 
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
@@ -53,14 +58,18 @@ export async function createQuoteLead(params: {
   const normalizedPhone = normalizeUsPhone(input.phone) ?? input.phone;
   const effectivePropertyType = input.propertyType || "house";
   const effectiveBudget = input.budget || "Not specified";
-  const cleanCity = (input.city || "").trim();
-  const locationLabel = cleanCity ? `${cleanCity}, ${input.zipCode}` : input.zipCode;
+  const cleanCity = (input.city || "").trim() || null;
+  const cleanState = (input.state || "").trim() || null;
+  const whatsappOptIn = input.whatsappOptIn ?? false;
+  const locationLabel = cleanCity
+    ? cleanState
+      ? `${cleanCity}, ${cleanState} ${input.zipCode}`
+      : `${cleanCity}, ${input.zipCode}`
+    : input.zipCode;
   const trimmedDesc = (input.projectDescription || "").trim();
   const effectiveDescription =
     trimmedDesc.length > 0
-      ? cleanCity && !trimmedDesc.toLowerCase().includes(cleanCity.toLowerCase())
-        ? `${trimmedDesc} (City: ${cleanCity})`
-        : trimmedDesc
+      ? trimmedDesc
       : `${PROJECT_TYPE_LABELS[input.projectType]} consultation request (Timeline: ${TIMELINE_LABELS[input.projectTimeline]}, Location: ${locationLabel}).`;
 
   // Duplicate submission protection: same tenant + email + projectType within 10 minutes
@@ -106,6 +115,8 @@ export async function createQuoteLead(params: {
         email: input.email.toLowerCase(),
         phone: normalizedPhone,
         zipCode: input.zipCode,
+        city: cleanCity,
+        state: cleanState,
         projectType: input.projectType,
         propertyType: effectivePropertyType,
         budget: effectiveBudget,
@@ -114,6 +125,7 @@ export async function createQuoteLead(params: {
         bookingStatus: "not_booked",
         followUpStatus: shouldScheduleFollowUps ? "pending" : "suppressed",
         emailConsent: hasMarketingConsent,
+        whatsappOptIn,
         unsubscribeToken: crypto.randomBytes(24).toString("hex"),
         landingPageUrl: input.landingPageUrl || null,
         utmSource: input.utmSource || null,
@@ -146,6 +158,8 @@ export async function createQuoteLead(params: {
         metadataJson: JSON.stringify({
           zipCode: createdLead.zipCode,
           city: cleanCity || undefined,
+          state: cleanState || undefined,
+          whatsappOptIn,
           budget: createdLead.budget,
           utmSource: createdLead.utmSource,
           emailConsent: hasMarketingConsent,
@@ -184,11 +198,15 @@ export async function createQuoteLead(params: {
         email: lead.email,
         phone: lead.phone,
         zipCode: lead.zipCode,
+        city: lead.city,
+        state: lead.state,
         projectType: lead.projectType,
         propertyType: lead.propertyType,
         budget: lead.budget,
         projectTimeline: lead.projectTimeline,
         projectDescription: lead.projectDescription,
+        whatsappOptIn: lead.whatsappOptIn,
+        emailConsent: lead.emailConsent,
         createdAt: lead.createdAt,
         unsubscribeUrl: `${config.appUrl}/api/unsubscribe?token=${encodeURIComponent(lead.unsubscribeToken)}`,
         adminLeadUrl: `${config.appUrl}/admin/leads/${lead.id}`,
@@ -212,6 +230,22 @@ export async function createQuoteLead(params: {
     });
   } catch (err) {
     console.error("[leads] Unexpected customer confirmation email error:", err);
+  }
+
+  // 1b. If homeowner explicitly opted into WhatsApp, send Meta-template WhatsApp welcome message.
+  // Leads who did NOT tick WhatsApp are strictly skipped here (email only now; SMS after approval).
+  let whatsappWelcome: ChannelDispatchResult | undefined;
+  if (lead.whatsappOptIn) {
+    try {
+      whatsappWelcome = await sendHomeownerWhatsAppWelcome({
+        db,
+        tenant,
+        lead,
+        bookingUrl: resolveConsultationBookingUrl(tenant.bookingUrl),
+      });
+    } catch (err) {
+      console.error("[leads] Unexpected WhatsApp welcome error:", err);
+    }
   }
 
   // 2. Process durable lead deliveries immediately (owner_email ALWAYS + google_sheets / CRM webhook
@@ -265,5 +299,6 @@ export async function createQuoteLead(params: {
     deliveryBatch,
     customerEmail,
     ownerEmail,
+    whatsappWelcome,
   };
 }

@@ -104,6 +104,11 @@ export const quoteRequestSchema = z.object({
     .trim()
     .max(80, "City name is too long.")
     .optional(),
+  state: z
+    .string()
+    .trim()
+    .max(40, "State name is too long.")
+    .optional(),
   projectType: z.enum(PROJECT_TYPES, {
     errorMap: () => ({ message: "Please select a project type." }),
   }),
@@ -127,6 +132,7 @@ export const quoteRequestSchema = z.object({
     .optional()
     .default(""),
   emailConsent: z.boolean().optional().default(true),
+  whatsappOptIn: z.boolean().optional(),
   // Honeypot anti-spam field — must remain empty
   companyWebsite: z.string().max(0, "Spam submission rejected.").optional().default(""),
   // Optional attribution

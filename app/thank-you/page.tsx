@@ -29,7 +29,6 @@ export default async function ThankYouPage(props: {
       };
 
   const rawName = (searchParams.name || "").trim();
-  const firstName = rawName ? rawName.split(/\s+/)[0] : "";
   const bookingUrl = resolveConsultationBookingUrl(tenant.bookingUrl);
   const leadId = searchParams.leadId;
 
@@ -39,18 +38,8 @@ export default async function ThankYouPage(props: {
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 items-center px-4 py-12 sm:px-6 sm:py-16">
         <div className="w-full rounded-2xl border border-[#E5E4DF] bg-white p-6 shadow-sm sm:p-10">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EEF3F1] text-[#2F4F46]">
-              <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2F4F46]">
-                Request Confirmed{firstName ? ` · Hi ${firstName}` : ""}
-              </p>
-              {leadId && (
-                <p className="mt-0.5 font-mono text-xs text-[#6B7280]">Reference ID: {leadId}</p>
-              )}
-            </div>
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEF3F1] text-[#2F4F46]">
+            <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
 
           <h1 className="mt-5 text-2xl font-semibold tracking-tight text-[#1C2321] sm:text-3xl">

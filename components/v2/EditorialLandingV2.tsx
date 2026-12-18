@@ -208,16 +208,62 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
   );
   const [zipCode, setZipCode] = useState("");
   const [city, setCity] = useState("");
+  const [stateCode, setStateCode] = useState("");
+  const [zipLookupStatus, setZipLookupStatus] = useState<"idle" | "loading" | "found" | "not_found">(
+    "idle",
+  );
+  const lastLookedUpZipRef = useRef("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
   const [email, setEmail] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
-  const [emailConsent, setEmailConsent] = useState(true);
+  const [emailConsent, setEmailConsent] = useState(false); // STEP 1: Unticked by default
   const [companyWebsite, setCompanyWebsite] = useState(""); // Anti-spam honeypot
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   const calBookingUrl = resolveConsultationBookingUrl(tenant.bookingUrl);
+
+  // STEP 2: Auto-fill City + State from https://api.zippopotam.us/us/{zip} via /api/zip-lookup
+  useEffect(() => {
+    const cleanZip = zipCode.trim().slice(0, 5);
+    if (!/^\d{5}$/.test(cleanZip)) {
+      if (cleanZip.length < 5) {
+        lastLookedUpZipRef.current = "";
+        setZipLookupStatus("idle");
+      }
+      return;
+    }
+    if (lastLookedUpZipRef.current === cleanZip) return;
+
+    const controller = new AbortController();
+    setZipLookupStatus("loading");
+    fetch(`/api/zip-lookup?zip=${encodeURIComponent(cleanZip)}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : { found: false }))
+      .then(
+        (data: {
+          found?: boolean;
+          display?: string;
+          state?: string;
+          stateAbbreviation?: string;
+        }) => {
+          lastLookedUpZipRef.current = cleanZip;
+          if (data.found && data.display) {
+            setCity(data.display);
+            setStateCode(data.stateAbbreviation || data.state || "");
+            setZipLookupStatus("found");
+          } else {
+            setStateCode("");
+            setZipLookupStatus("not_found");
+          }
+        },
+      )
+      .catch(() => {
+        if (!controller.signal.aborted) setZipLookupStatus("not_found");
+      });
+    return () => controller.abort();
+  }, [zipCode]);
 
   const brandShort = tenant.name.split(/\s+/)[0] || "Oakline";
   const phoneDigits = tenant.phone.replace(/\D/g, "");
@@ -372,17 +418,20 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
     const stamp = String(Date.now()).slice(-5);
     setProjectType("kitchen");
     setPropertyType("house");
-    setBudget("$30,000–$50,000");
-    setProjectTimeline("1_3_months");
-    setZipCode("78704");
-    setCity("Austin");
+    setBudget("$5,000–$15,000");
+    setProjectTimeline("immediately");
+    setZipCode("80102");
+    lastLookedUpZipRef.current = "80102";
+    setCity("Bennett, Colorado");
+    setStateCode("CO");
     setFullName("Evelyn Brooks");
     setPhone("(512) 555-0196");
     setEmail(`evelyn.brooks.v2.${stamp}@example.com`);
     setProjectDescription(
       `[DEMO V2] Interested in ${FINISHES[activeFinish].name} kitchen cabinetry, honed travertine island, and warm recessed lighting.`,
     );
-    setEmailConsent(true);
+    setEmailConsent(false);
+    setWhatsappOptIn(false);
     setFormMsg(null);
     setFormStep(4);
   }
@@ -451,6 +500,17 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
       setFormMsg({ kind: "err", text: "Please enter a valid 10-digit US phone number." });
       return;
     }
+    if (!emailConsent) {
+      setFormMsg({
+        kind: "err",
+        text: "Please tick the consent box so we can contact you about your request.",
+      });
+      return;
+    }
+
+    const parsedParts = city.trim().split(",").map((p) => p.trim()).filter(Boolean);
+    const resolvedCity = parsedParts[0] || undefined;
+    const resolvedState = stateCode || parsedParts[1] || undefined;
 
     const finalDescription =
       projectDescription.trim().length > 0
@@ -470,13 +530,15 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
           email: email.trim(),
           phone: phone.trim(),
           zipCode: zipCode.trim(),
-          city: city.trim() || undefined,
+          city: resolvedCity,
+          state: resolvedState,
           projectType,
           propertyType,
           budget,
           projectTimeline,
           projectDescription: finalDescription,
           emailConsent,
+          whatsappOptIn,
           companyWebsite,
           landingPageUrl: window.location.href,
           utmSource: searchParams.get("utm_source") || "v2_editorial",
@@ -1175,15 +1237,18 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
                       />
                     </label>
                     <label>
-                      City (Optional)
+                      City {zipLookupStatus === "loading" ? "(Looking up...)" : "(Auto-filled from ZIP, editable)"}
                       <input
                         id="v2-city"
                         name="city"
                         autoComplete="address-level2"
                         maxLength={80}
-                        placeholder="Austin"
+                        placeholder="Bennett, Colorado"
                         value={city}
-                        onChange={(e) => setCity(e.target.value)}
+                        onChange={(e) => {
+                          setCity(e.target.value);
+                          if (!e.target.value.includes(",")) setStateCode("");
+                        }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             e.preventDefault();
@@ -1254,6 +1319,17 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
                     </label>
                   </div>
 
+                  <label className="v2-consent">
+                    <input
+                      id="v2-whatsappOptIn"
+                      name="whatsappOptIn"
+                      type="checkbox"
+                      checked={whatsappOptIn}
+                      onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                    />
+                    <span>Message me on WhatsApp instead of text</span>
+                  </label>
+
                   <label>
                     Additional project details (Optional)
                     <textarea
@@ -1270,12 +1346,16 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
                     <input
                       id="v2-emailConsent"
                       type="checkbox"
+                      required
                       checked={emailConsent}
-                      onChange={(e) => setEmailConsent(e.target.checked)}
+                      onChange={(e) => {
+                        setEmailConsent(e.target.checked);
+                        if (e.target.checked) setFormMsg(null);
+                      }}
                     />
                     <span>
-                      I agree to be contacted by phone, text, or email about my remodeling request
-                      and consultation.
+                      I agree that {tenant.name} may contact me by phone, text, email or WhatsApp
+                      about my request. Message and data rates may apply. Reply STOP to opt out. *
                     </span>
                   </label>
 

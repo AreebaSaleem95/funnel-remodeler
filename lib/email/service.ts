@@ -10,6 +10,7 @@ import {
 export type EmailType =
   | "customer_confirmation"
   | "owner_notification"
+  | "owner_uncontacted_reminder"
   | "visit_confirmation"
   | "visit_reminder_24h"
   | "visit_reminder_2h"

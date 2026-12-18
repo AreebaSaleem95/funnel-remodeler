@@ -2,6 +2,10 @@ import { PrismaClient, type Tenant } from "@prisma/client";
 import { createSessionToken, hashPassword, verifyPassword, verifySessionToken } from "@/lib/auth/session";
 import { processUnsubscribeToken, updateLeadBookingStatus } from "@/lib/booking";
 import { createQuoteLead } from "@/lib/leads";
+import {
+  markLeadAsContacted,
+  processUncontactedOwnerReminders,
+} from "@/lib/notifications/owner-alerts";
 import type { EmailSendPayload, EmailTransport } from "@/lib/resend";
 import { processDueFollowUps } from "@/lib/scheduler/follow-up-scheduler";
 import { processDueVisitReminders } from "@/lib/scheduler/visit-reminders";
@@ -126,13 +130,15 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
     expect(result.scheduledFollowUps[1].scheduledAt.toISOString()).toBe("2026-12-17T15:00:00.000Z");
     expect(result.scheduledFollowUps[2].scheduledAt.toISOString()).toBe("2026-12-21T15:00:00.000Z");
 
-    // Customer submission confirmation + owner notification both sent at intake
+    // Customer welcome email + owner alert both sent at intake
     expect(sent).toHaveLength(2);
     expect(sent[0].to).toBe("sarah.jenkins@example.com");
-    expect(sent[0].subject).toBe("We Received Your Remodeling Project Request!");
+    expect(sent[0].subject).toBe("Your free design visit request – Oakline Kitchen & Bath");
     expect(sent[0].from).toBe("Oakline Kitchen & Bath <demo@etalogics.com>");
     expect(sent[1].to).toBe(oaklineTenant.ownerEmail);
-    expect(sent[1].subject).toBe("New Remodeling Quote Request - Sarah Jenkins");
+    expect(sent[1].subject).toBe(
+      "New lead: Kitchen, $30,000–$50,000, 78704, Start: Within 3 months",
+    );
 
     const emailLogs = await testDb.emailLog.findMany({
       where: { leadId: result.lead.id },
@@ -701,5 +707,107 @@ describe("Quote Funnel PostgreSQL Integration Tests (TESTS 2–12)", () => {
     });
     expect(visibleLeads).toHaveLength(1);
     expect(visibleLeads[0].email).toBe("homeowner.oakline@example.com");
+  });
+
+  it("STEPS 2, 4, 5 & 7: stores city/state/WhatsApp opt-in, gates WhatsApp welcome, marks contacted, and fires 10m owner reminder once", async () => {
+    const { sent, transport } = createMockTransport();
+    const t0 = new Date("2026-12-18T15:00:00.000Z");
+
+    // Lead A: opted into WhatsApp, city=Bennett, state=CO, zip=80102, NOT contacted
+    const leadA = await createQuoteLead({
+      db: testDb,
+      transport,
+      tenant: oaklineTenant,
+      now: t0,
+      input: {
+        fullName: "Jordan Bennett",
+        email: "jordan.bennett@example.com",
+        phone: "303-555-0188",
+        zipCode: "80102",
+        city: "Bennett",
+        state: "CO",
+        projectType: "kitchen",
+        propertyType: "house",
+        budget: "$5,000–$15,000",
+        projectTimeline: "immediately",
+        projectDescription: "Cabinets and countertops refresh.",
+        emailConsent: true,
+        whatsappOptIn: true,
+        companyWebsite: "",
+      },
+    });
+
+    expect(leadA.lead.city).toBe("Bennett");
+    expect(leadA.lead.state).toBe("CO");
+    expect(leadA.lead.whatsappOptIn).toBe(true);
+    expect(leadA.whatsappWelcome?.attempted).toBe(true);
+    expect(leadA.whatsappWelcome?.templateName).toBe("oakline_design_visit_welcome");
+    expect(sent[0].subject).toBe("Your free design visit request – Oakline Kitchen & Bath");
+    expect(sent[1].subject).toBe(
+      "New lead: Kitchen, $5,000–$15,000, Bennett CO 80102, Start: Immediately",
+    );
+
+    // Lead B: did NOT opt into WhatsApp -> WhatsApp welcome MUST NOT fire; marked contacted at +3m
+    const leadB = await createQuoteLead({
+      db: testDb,
+      transport,
+      tenant: oaklineTenant,
+      now: t0,
+      input: {
+        fullName: "Hannah Cole",
+        email: "hannah.cole@example.com",
+        phone: "303-555-0199",
+        zipCode: "80102",
+        city: "Bennett",
+        state: "CO",
+        projectType: "bathroom",
+        propertyType: "house",
+        budget: "$15,000–$30,000",
+        projectTimeline: "within_1_month",
+        projectDescription: "Walk-in shower upgrade.",
+        emailConsent: true,
+        whatsappOptIn: false,
+        companyWebsite: "",
+      },
+    });
+    expect(leadB.lead.whatsappOptIn).toBe(false);
+    expect(leadB.whatsappWelcome).toBeUndefined();
+
+    const contacted = await markLeadAsContacted({
+      db: testDb,
+      tenantId: oaklineTenant.id,
+      leadId: leadB.lead.id,
+      now: new Date(t0.getTime() + 3 * 60 * 1000),
+    });
+    expect(contacted?.alreadyContacted).toBe(false);
+    expect(contacted?.lead.contactedAt).not.toBeNull();
+
+    // At +5 minutes: neither lead is past the 10-minute threshold
+    const earlyReminder = await processUncontactedOwnerReminders({
+      db: testDb,
+      transport,
+      now: new Date(t0.getTime() + 5 * 60 * 1000),
+    });
+    expect(earlyReminder.sent).toBe(0);
+
+    // At +11 minutes: ONLY Lead A receives the 10-minute reminder; Lead B is suppressed because contacted
+    const dueReminder = await processUncontactedOwnerReminders({
+      db: testDb,
+      transport,
+      now: new Date(t0.getTime() + 11 * 60 * 1000),
+    });
+    expect(dueReminder.sent).toBe(1);
+    const reminderEmail = sent[sent.length - 1];
+    expect(reminderEmail.subject).toBe("Reminder: Jordan Bennett has not been contacted yet.");
+    expect(reminderEmail.html).toContain('href="tel:+13035550188"');
+    expect(reminderEmail.html).toContain('href="mailto:jordan.bennett%40example.com"');
+
+    // Re-running at +20 minutes sends 0 duplicates (idempotent!)
+    const replayReminder = await processUncontactedOwnerReminders({
+      db: testDb,
+      transport,
+      now: new Date(t0.getTime() + 20 * 60 * 1000),
+    });
+    expect(replayReminder.sent).toBe(0);
   });
 });

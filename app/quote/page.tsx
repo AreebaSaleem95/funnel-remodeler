@@ -102,6 +102,7 @@ export default async function QuotePage() {
           <div className="lg:col-span-7">
             <QuoteRequestForm
               tenantSlug={tenant.slug}
+              tenantName={tenant.name}
               primaryColor={tenant.primaryColor}
               isDemo={tenant.isDemo}
             />

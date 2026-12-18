@@ -30,6 +30,7 @@ import {
   deliverWebhookRequest,
   type WebhookDeliveryResult,
 } from "@/lib/integrations/webhook";
+import { dispatchExtraOwnerAlertChannels } from "@/lib/notifications/channels";
 import type { EmailTransport } from "@/lib/resend";
 
 export type DeliveryDestinationType = "google_sheets" | "webhook" | "owner_email";
@@ -362,11 +363,15 @@ export async function processPendingDeliveries(options?: {
           email: lead.email,
           phone: lead.phone,
           zipCode: lead.zipCode,
+          city: lead.city,
+          state: lead.state,
           projectType: lead.projectType,
           propertyType: lead.propertyType,
           budget: lead.budget,
           projectTimeline: lead.projectTimeline,
           projectDescription: lead.projectDescription,
+          whatsappOptIn: lead.whatsappOptIn,
+          emailConsent: lead.emailConsent,
           createdAt: lead.createdAt,
           unsubscribeUrl: `${config.appUrl}/api/unsubscribe?token=${encodeURIComponent(lead.unsubscribeToken)}`,
           adminLeadUrl: `${config.appUrl}/admin/leads/${lead.id}`,
@@ -393,6 +398,17 @@ export async function processPendingDeliveries(options?: {
       externalReference = res.providerMessageId ?? res.emailLogId;
       responseSnippet = res.simulated ? "Simulated email delivery" : "Email accepted by provider";
       errorMessage = res.errorMessage ?? null;
+
+      // Dispatch any enabled additional owner alert channels (SMS / WhatsApp once approved)
+      if (success) {
+        await dispatchExtraOwnerAlertChannels({
+          tenant,
+          lead,
+          kind: "new_lead",
+          subject: rendered.subject,
+          shortText: `${rendered.subject} — ${lead.fullName} ${lead.phone}`,
+        });
+      }
     } else {
       errorMessage = `Unsupported destination type: ${delivery.destinationType}`;
     }

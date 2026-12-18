@@ -55,17 +55,22 @@ model Lead {
   tenantId           String    @map("tenant_id")
   fullName           String    @map("full_name")
   email              String
-  phone              String
-  zipCode            String    @map("zip_code")
-  projectType        String    @map("project_type")
-  propertyType       String    @map("property_type")
-  budget             String
-  projectTimeline    String    @map("project_timeline")
-  projectDescription String    @map("project_description")
-  bookingStatus      String    @default("not_booked") @map("booking_status")
-  followUpStatus     String    @default("pending") @map("follow_up_status")
-  emailConsent       Boolean   @default(true) @map("email_consent")
-  unsubscribeToken   String    @unique @map("unsubscribe_token")
+  phone               String
+  zipCode             String    @map("zip_code")
+  city                String?   @map("city")
+  state               String?   @map("state")
+  projectType         String    @map("project_type")
+  propertyType        String    @map("property_type")
+  budget              String
+  projectTimeline     String    @map("project_timeline")
+  projectDescription  String    @map("project_description")
+  bookingStatus       String    @default("not_booked") @map("booking_status")
+  followUpStatus      String    @default("pending") @map("follow_up_status")
+  emailConsent        Boolean   @default(true) @map("email_consent")
+  whatsappOptIn       Boolean   @default(false) @map("whatsapp_opt_in")
+  contactedAt         DateTime? @map("contacted_at")
+  ownerReminderSentAt DateTime? @map("owner_reminder_sent_at")
+  unsubscribeToken    String    @unique @map("unsubscribe_token")
   unsubscribedAt     DateTime? @map("unsubscribed_at")
   landingPageUrl     String?   @map("landing_page_url")
   utmSource          String?   @map("utm_source")
@@ -87,6 +92,7 @@ model Lead {
   @@index([tenantId, createdAt])
   @@index([tenantId, bookingStatus])
   @@index([tenantId, email])
+  @@index([tenantId, contactedAt, createdAt])
   @@map("leads")
 }
 

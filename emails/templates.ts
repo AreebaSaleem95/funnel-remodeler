@@ -1,3 +1,4 @@
+import { buildCalBookingUrl } from "@/lib/booking-url";
 import {
   extractFirstName,
   PROJECT_TYPE_LABELS,
@@ -26,14 +27,59 @@ export interface LeadEmailContext {
   email: string;
   phone: string;
   zipCode: string;
+  city?: string | null;
+  state?: string | null;
   projectType: string;
   propertyType: string;
   budget: string;
   projectTimeline: string;
   projectDescription: string;
+  whatsappOptIn?: boolean;
+  emailConsent?: boolean;
   createdAt: Date;
   unsubscribeUrl: string;
   adminLeadUrl: string;
+}
+
+const SHORT_PROJECT_LABELS: Record<string, string> = {
+  kitchen: "Kitchen",
+  bathroom: "Bathroom",
+  full_home: "Full Home",
+  both: "Kitchen & Bath",
+  other: "Other",
+};
+
+export function formatLeadLocationShort(lead: {
+  city?: string | null;
+  state?: string | null;
+  zipCode: string;
+}): string {
+  const parts: string[] = [];
+  if (lead.city?.trim()) parts.push(lead.city.trim());
+  if (lead.state?.trim()) parts.push(lead.state.trim());
+  if (lead.zipCode?.trim()) parts.push(lead.zipCode.trim());
+  return parts.join(" ");
+}
+
+export function formatLeadCityDisplay(lead: {
+  city?: string | null;
+  state?: string | null;
+  zipCode: string;
+}): string {
+  if (lead.city?.trim() && lead.state?.trim()) {
+    return `${lead.city.trim()}, ${lead.state.trim()} ${lead.zipCode}`.trim();
+  }
+  if (lead.city?.trim()) {
+    return `${lead.city.trim()} (${lead.zipCode})`;
+  }
+  return `ZIP ${lead.zipCode}`;
+}
+
+export function toTelHref(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) return `tel:+1${digits}`;
+  if (digits.length === 11 && digits.startsWith("1")) return `tel:+${digits}`;
+  return `tel:${digits || phone}`;
 }
 
 function escapeHtml(value: string): string {
@@ -50,15 +96,10 @@ function formatLabel(map: Record<string, string>, key: string): string {
 }
 
 function buildBookingUrl(baseUrl: string, lead: LeadEmailContext): string {
-  try {
-    const url = new URL(baseUrl);
-    url.searchParams.set("name", lead.fullName);
-    url.searchParams.set("email", lead.email);
-    url.searchParams.set("leadId", lead.id);
-    return url.toString();
-  } catch {
-    return baseUrl;
-  }
+  return buildCalBookingUrl(baseUrl, {
+    name: lead.fullName,
+    email: lead.email,
+  });
 }
 
 function wrapEmailLayout(params: {
@@ -123,43 +164,42 @@ export function renderCustomerConfirmationEmail(
 ): EmailRenderResult {
   const firstName = extractFirstName(lead.fullName);
   const projectLabel = formatLabel(PROJECT_TYPE_LABELS, lead.projectType);
-  const propertyLabel = formatLabel(PROPERTY_TYPE_LABELS, lead.propertyType);
   const timelineLabel = formatLabel(TIMELINE_LABELS, lead.projectTimeline);
+  const cityDisplay = formatLeadCityDisplay(lead);
   const bookingHref = buildBookingUrl(brand.bookingUrl, lead);
-  const subject = "We Received Your Remodeling Project Request!";
+  const subject = `Your free design visit request – ${brand.name}`;
 
   const bodyHtml = `
     <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;">Hi ${escapeHtml(firstName)},</p>
     <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;">
-      Thank you for reaching out to <strong>${escapeHtml(brand.name)}</strong> regarding your <strong>${escapeHtml(projectLabel)}</strong> project. Our project coordinator has received your inquiry and is reviewing your details.
+      Thanks for contacting <strong>${escapeHtml(brand.name)}</strong>. We have received your free design visit request and our team will reach out shortly.
     </p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0;background-color:#F9FAFB;border:1px solid #E5E7EB;border-radius:6px;">
       <tr>
-        <td style="padding:16px 20px;font-size:14px;line-height:1.6;color:#374151;">
-          <strong>Project Summary</strong><br />
-          Project Type: ${escapeHtml(projectLabel)}<br />
-          Property Type: ${escapeHtml(propertyLabel)}<br />
-          Estimated Budget: ${escapeHtml(lead.budget)}<br />
-          Target Timeline: ${escapeHtml(timelineLabel)}<br />
-          ZIP Code: ${escapeHtml(lead.zipCode)}
+        <td style="padding:16px 20px;font-size:14px;line-height:1.7;color:#374151;">
+          <strong>Your Request Summary</strong><br />
+          <strong>Project:</strong> ${escapeHtml(projectLabel)}<br />
+          <strong>Budget:</strong> ${escapeHtml(lead.budget)}<br />
+          <strong>Timeline:</strong> ${escapeHtml(timelineLabel)}<br />
+          <strong>City:</strong> ${escapeHtml(cityDisplay)}
         </td>
       </tr>
     </table>
     <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;">
-      <strong>What happens next:</strong> Schedule a 20-minute design consultation at a time that works best for you so we can review layout goals, material options, and realistic scheduling.
+      Want to lock in a time right away? Pick a convenient slot on our calendar below:
     </p>
     <p style="margin:24px 0;">
-      <a href="${escapeHtml(bookingHref)}" style="display:inline-block;padding:12px 24px;background-color:${escapeHtml(brand.primaryColor)};color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;">
-        Book Your Free Consultation
+      <a href="${escapeHtml(bookingHref)}" style="display:inline-block;padding:13px 26px;background-color:${escapeHtml(brand.primaryColor)};color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;">
+        Pick a time for your visit
       </a>
     </p>
     <p style="margin:0;font-size:14px;line-height:1.6;color:#4B5563;">
-      Have a quick question before we meet? Reply directly to this email or call us at ${escapeHtml(brand.phone)}.
+      Questions before we meet? Reply to this email or call us at <a href="${escapeHtml(toTelHref(brand.phone))}" style="color:${escapeHtml(brand.primaryColor)};">${escapeHtml(brand.phone)}</a>.
     </p>`;
 
   const html = wrapEmailLayout({
     brand,
-    preheader: `Thanks ${firstName} — book your ${projectLabel} consultation with ${brand.name}.`,
+    preheader: `Hi ${firstName} — pick a time for your free design visit with ${brand.name}.`,
     title: subject,
     bodyHtml,
   });
@@ -167,16 +207,15 @@ export function renderCustomerConfirmationEmail(
   const text = [
     `Hi ${firstName},`,
     "",
-    `Thank you for reaching out to ${brand.name} about your ${projectLabel} project.`,
+    `Thanks for contacting ${brand.name}. We received your free design visit request.`,
     "",
-    "Project Summary:",
-    `- Project Type: ${projectLabel}`,
-    `- Property Type: ${propertyLabel}`,
-    `- Estimated Budget: ${lead.budget}`,
-    `- Target Timeline: ${timelineLabel}`,
-    `- ZIP Code: ${lead.zipCode}`,
+    "Your Request Summary:",
+    `- Project: ${projectLabel}`,
+    `- Budget: ${lead.budget}`,
+    `- Timeline: ${timelineLabel}`,
+    `- City: ${cityDisplay}`,
     "",
-    `Book your free design consultation here: ${bookingHref}`,
+    `Pick a time for your visit: ${bookingHref}`,
     "",
     `${brand.name} | ${brand.phone}`,
   ].join("\n");
@@ -188,36 +227,55 @@ export function renderOwnerNotificationEmail(
   brand: TenantEmailBrand,
   lead: LeadEmailContext,
 ): EmailRenderResult {
+  const shortProject = SHORT_PROJECT_LABELS[lead.projectType] || formatLabel(PROJECT_TYPE_LABELS, lead.projectType);
   const projectLabel = formatLabel(PROJECT_TYPE_LABELS, lead.projectType);
   const propertyLabel = formatLabel(PROPERTY_TYPE_LABELS, lead.propertyType);
   const timelineLabel = formatLabel(TIMELINE_LABELS, lead.projectTimeline);
-  const subject = `New Remodeling Quote Request - ${lead.fullName}`;
+  const locationShort = formatLeadLocationShort(lead);
+  const cityDisplay = formatLeadCityDisplay(lead);
+  const telHref = toTelHref(lead.phone);
+  const mailtoHref = `mailto:${encodeURIComponent(lead.email)}`;
+  const whatsappPreference = lead.whatsappOptIn
+    ? "Yes (WhatsApp preferred)"
+    : "No (Email now; SMS after carrier approval)";
+
+  const subject = `New lead: ${shortProject}, ${lead.budget}, ${locationShort}, Start: ${timelineLabel}`;
 
   const bodyHtml = `
     <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;">
-      A new homeowner quote request has been submitted on <strong>${escapeHtml(brand.name)}</strong>.
+      A new remodeling lead just came in for <strong>${escapeHtml(brand.name)}</strong>. Contact them within 5 minutes for the highest booking rate.
+    </p>
+    <p style="margin:0 0 20px 0;">
+      <a href="${escapeHtml(telHref)}" style="display:inline-block;padding:11px 20px;background-color:${escapeHtml(brand.primaryColor)};color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;margin-right:10px;">
+        Call ${escapeHtml(lead.phone)}
+      </a>
+      <a href="${escapeHtml(mailtoHref)}" style="display:inline-block;padding:11px 20px;background-color:#FFFFFF;color:#1F2937;border:1px solid #D1D5DB;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;">
+        Email Homeowner
+      </a>
     </p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;border:1px solid #E5E7EB;border-radius:6px;">
       <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Homeowner:</strong> ${escapeHtml(lead.fullName)}</td></tr>
-      <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Email:</strong> ${escapeHtml(lead.email)}</td></tr>
-      <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Phone:</strong> ${escapeHtml(lead.phone)}</td></tr>
-      <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>ZIP Code:</strong> ${escapeHtml(lead.zipCode)}</td></tr>
+      <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Phone:</strong> <a href="${escapeHtml(telHref)}" style="color:${escapeHtml(brand.primaryColor)};font-weight:600;">${escapeHtml(lead.phone)}</a></td></tr>
+      <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Email:</strong> <a href="${escapeHtml(mailtoHref)}" style="color:${escapeHtml(brand.primaryColor)};font-weight:600;">${escapeHtml(lead.email)}</a></td></tr>
+      <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Location:</strong> ${escapeHtml(cityDisplay)}</td></tr>
       <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Project Type:</strong> ${escapeHtml(projectLabel)}</td></tr>
       <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Property Type:</strong> ${escapeHtml(propertyLabel)}</td></tr>
       <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Estimated Budget:</strong> ${escapeHtml(lead.budget)}</td></tr>
-      <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Target Timeline:</strong> ${escapeHtml(timelineLabel)}</td></tr>
+      <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Start Timeline:</strong> ${escapeHtml(timelineLabel)}</td></tr>
+      <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>WhatsApp Choice:</strong> ${escapeHtml(whatsappPreference)}</td></tr>
+      <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Contact Consent:</strong> ${lead.emailConsent === false ? "No" : "Yes"}</td></tr>
       <tr><td style="padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;"><strong>Submitted (UTC):</strong> ${escapeHtml(lead.createdAt.toISOString())}</td></tr>
-      <tr><td style="padding:12px 16px;font-size:14px;line-height:1.5;"><strong>Project Description:</strong><br />${escapeHtml(lead.projectDescription)}</td></tr>
+      <tr><td style="padding:12px 16px;font-size:14px;line-height:1.5;"><strong>Additional Details:</strong><br />${escapeHtml(lead.projectDescription)}</td></tr>
     </table>
     <p style="margin:24px 0 0 0;">
       <a href="${escapeHtml(lead.adminLeadUrl)}" style="display:inline-block;padding:12px 24px;background-color:#1F2937;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;">
-        Open Lead in Admin Dashboard
+        Open Lead &amp; Mark as Contacted
       </a>
     </p>`;
 
   const html = wrapEmailLayout({
     brand,
-    preheader: `${lead.fullName} requested a ${projectLabel} quote (${lead.budget}) in ${lead.zipCode}.`,
+    preheader: `${lead.fullName} — ${shortProject}, ${lead.budget}, ${locationShort}, Start: ${timelineLabel}`,
     title: subject,
     bodyHtml,
   });
@@ -226,17 +284,77 @@ export function renderOwnerNotificationEmail(
     subject,
     "",
     `Homeowner: ${lead.fullName}`,
-    `Email: ${lead.email}`,
-    `Phone: ${lead.phone}`,
-    `ZIP Code: ${lead.zipCode}`,
+    `Phone: ${lead.phone} (${telHref})`,
+    `Email: ${lead.email} (${mailtoHref})`,
+    `Location: ${cityDisplay}`,
     `Project Type: ${projectLabel}`,
     `Property Type: ${propertyLabel}`,
     `Estimated Budget: ${lead.budget}`,
-    `Target Timeline: ${timelineLabel}`,
+    `Start Timeline: ${timelineLabel}`,
+    `WhatsApp Choice: ${whatsappPreference}`,
+    `Contact Consent: ${lead.emailConsent === false ? "No" : "Yes"}`,
     `Submitted (UTC): ${lead.createdAt.toISOString()}`,
-    `Project Description: ${lead.projectDescription}`,
+    `Additional Details: ${lead.projectDescription}`,
     "",
-    `View in Admin Dashboard: ${lead.adminLeadUrl}`,
+    `Open Lead & Mark as Contacted: ${lead.adminLeadUrl}`,
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
+export function renderOwnerUncontactedReminderEmail(
+  brand: TenantEmailBrand,
+  lead: LeadEmailContext,
+): EmailRenderResult {
+  const projectLabel = formatLabel(PROJECT_TYPE_LABELS, lead.projectType);
+  const timelineLabel = formatLabel(TIMELINE_LABELS, lead.projectTimeline);
+  const locationShort = formatLeadLocationShort(lead);
+  const telHref = toTelHref(lead.phone);
+  const mailtoHref = `mailto:${encodeURIComponent(lead.email)}`;
+  const subject = `Reminder: ${lead.fullName} has not been contacted yet.`;
+
+  const bodyHtml = `
+    <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;">
+      <strong>${escapeHtml(lead.fullName)}</strong> submitted a remodeling request over 10 minutes ago and has not been marked as contacted yet.
+    </p>
+    <p style="margin:0 0 20px 0;">
+      <a href="${escapeHtml(telHref)}" style="display:inline-block;padding:11px 20px;background-color:#B45309;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;margin-right:10px;">
+        Call ${escapeHtml(lead.phone)} Now
+      </a>
+      <a href="${escapeHtml(mailtoHref)}" style="display:inline-block;padding:11px 20px;background-color:#FFFFFF;color:#1F2937;border:1px solid #D1D5DB;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;">
+        Email ${escapeHtml(lead.email)}
+      </a>
+    </p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;border:1px solid #FDE68A;background-color:#FFFBEB;border-radius:6px;">
+      <tr><td style="padding:10px 16px;border-bottom:1px solid #FDE68A;font-size:14px;"><strong>Homeowner:</strong> ${escapeHtml(lead.fullName)}</td></tr>
+      <tr><td style="padding:10px 16px;border-bottom:1px solid #FDE68A;font-size:14px;"><strong>Project:</strong> ${escapeHtml(projectLabel)} (${escapeHtml(lead.budget)})</td></tr>
+      <tr><td style="padding:10px 16px;border-bottom:1px solid #FDE68A;font-size:14px;"><strong>Location:</strong> ${escapeHtml(locationShort)}</td></tr>
+      <tr><td style="padding:10px 16px;border-bottom:1px solid #FDE68A;font-size:14px;"><strong>Start Timeline:</strong> ${escapeHtml(timelineLabel)}</td></tr>
+      <tr><td style="padding:10px 16px;font-size:14px;"><strong>WhatsApp Preferred:</strong> ${lead.whatsappOptIn ? "Yes" : "No"}</td></tr>
+    </table>
+    <p style="margin:24px 0 0 0;">
+      <a href="${escapeHtml(lead.adminLeadUrl)}" style="display:inline-block;padding:12px 24px;background-color:#1F2937;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;border-radius:6px;">
+        Open Lead &amp; Mark as Contacted
+      </a>
+    </p>`;
+
+  const html = wrapEmailLayout({
+    brand,
+    preheader: `${lead.fullName} is still waiting — tap to call ${lead.phone} and mark as contacted.`,
+    title: subject,
+    bodyHtml,
+  });
+
+  const text = [
+    subject,
+    "",
+    `${lead.fullName} submitted a ${projectLabel} request (${lead.budget}, ${locationShort}, Start: ${timelineLabel}) over 10 minutes ago and has not been marked as contacted yet.`,
+    "",
+    `Call now: ${lead.phone} (${telHref})`,
+    `Email: ${lead.email} (${mailtoHref})`,
+    `WhatsApp Preferred: ${lead.whatsappOptIn ? "Yes" : "No"}`,
+    "",
+    `Open Lead & Mark as Contacted: ${lead.adminLeadUrl}`,
   ].join("\n");
 
   return { subject, html, text };

@@ -5,6 +5,7 @@ import {
   renderFollowUpDay3Email,
   renderFollowUpDay7Email,
   renderOwnerNotificationEmail,
+  renderOwnerUncontactedReminderEmail,
 } from "@/emails/templates";
 import {
   createSessionToken,
@@ -152,31 +153,48 @@ describe("Email Template Rendering & Escaping", () => {
     fullName: "Claire <script>alert(1)</script> Henderson",
     email: "claire@example.com",
     phone: "(512) 555-0112",
-    zipCode: "78704",
+    zipCode: "80102",
+    city: "Bennett",
+    state: "CO",
     projectType: "kitchen",
-    propertyType: "single_family",
-    budget: "$30,000–$50,000",
-    projectTimeline: "1_3_months",
+    propertyType: "house",
+    budget: "$5,000–$15,000",
+    projectTimeline: "immediately",
     projectDescription: "Custom island and cabinetry upgrade.",
+    whatsappOptIn: true,
+    emailConsent: true,
     createdAt: new Date("2026-12-14T15:00:00Z"),
     unsubscribeUrl: "http://localhost:3000/api/unsubscribe?token=abc123",
     adminLeadUrl: "http://localhost:3000/admin/leads/lead_test_123",
   };
 
-  it("renders Customer Confirmation with booking link and escapes HTML", () => {
+  it("renders Homeowner Welcome email with exact subject, Cal.com prefill button, and HTML escaping", () => {
     const rendered = renderCustomerConfirmationEmail(brand, lead);
-    expect(rendered.subject).toBe("We Received Your Remodeling Project Request!");
-    expect(rendered.html).toContain("https://cal.com/oakline-kitchen-bath/design-consultation");
+    expect(rendered.subject).toBe("Your free design visit request – Oakline Kitchen & Bath");
+    expect(rendered.html).toContain("Pick a time for your visit");
+    expect(rendered.html).toContain("https://cal.com/areeba-saleem-wmw8nywe");
+    expect(rendered.html).toContain("Bennett, CO 80102");
     expect(rendered.html).toContain("Hi Claire");
     expect(rendered.html).not.toContain("<script>");
   });
 
-  it("renders Owner Notification with lead details and admin link", () => {
+  it("renders Owner Alert with exact structured subject, tap-to-call tel:, mailto:, and WhatsApp status", () => {
     const rendered = renderOwnerNotificationEmail(brand, lead);
-    expect(rendered.subject).toContain("New Remodeling Quote Request -");
-    expect(rendered.html).toContain("(512) 555-0112");
-    expect(rendered.html).toContain("78704");
+    expect(rendered.subject).toBe(
+      "New lead: Kitchen, $5,000–$15,000, Bennett CO 80102, Start: Immediately",
+    );
+    expect(rendered.html).toContain('href="tel:+15125550112"');
+    expect(rendered.html).toContain('href="mailto:claire%40example.com"');
+    expect(rendered.html).toContain("Yes (WhatsApp preferred)");
     expect(rendered.html).toContain("http://localhost:3000/admin/leads/lead_test_123");
+  });
+
+  it("renders 10-minute uncontacted Owner Reminder email with exact subject and quick-contact links", () => {
+    const cleanLead = { ...lead, fullName: "Jordan Bennett" };
+    const rendered = renderOwnerUncontactedReminderEmail(brand, cleanLead);
+    expect(rendered.subject).toBe("Reminder: Jordan Bennett has not been contacted yet.");
+    expect(rendered.html).toContain('href="tel:+15125550112"');
+    expect(rendered.html).toContain('href="mailto:claire%40example.com"');
   });
 
   it("renders Day 1, Day 3, and Day 7 follow-ups with booking CTA and unsubscribe link", () => {
@@ -189,7 +207,7 @@ describe("Email Template Rendering & Escaping", () => {
     expect(d7.subject).toBe("Still Considering Your Remodeling Project?");
 
     for (const email of [d1, d3, d7]) {
-      expect(email.html).toContain("cal.com/oakline-kitchen-bath/design-consultation");
+      expect(email.html).toContain("https://cal.com/areeba-saleem-wmw8nywe");
       expect(email.html).toContain("/api/unsubscribe?token=abc123");
     }
   });

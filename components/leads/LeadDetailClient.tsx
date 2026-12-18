@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, Mail, Play, RefreshCw } from "lucide-react";
+import { CalendarCheck, CheckCircle2, Mail, PhoneCall, Play, RefreshCw } from "lucide-react";
 import {
   PROJECT_TYPE_LABELS,
   PROPERTY_TYPE_LABELS,
@@ -15,6 +15,8 @@ interface LeadDetailData {
   email: string;
   phone: string;
   zipCode: string;
+  city: string | null;
+  state: string | null;
   projectType: string;
   propertyType: string;
   budget: string;
@@ -23,6 +25,9 @@ interface LeadDetailData {
   bookingStatus: string;
   followUpStatus: string;
   emailConsent: boolean;
+  whatsappOptIn: boolean;
+  contactedAt: string | null;
+  ownerReminderSentAt: string | null;
   unsubscribedAt: string | null;
   landingPageUrl: string | null;
   utmSource: string | null;
@@ -155,6 +160,57 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
     }
   }
 
+  async function markContacted() {
+    setBusyAction("contacted");
+    setStatusMessage(null);
+    setError(null);
+    try {
+      const response = await fetch(`/api/leads/${leadId}/contacted`, {
+        method: "POST",
+      });
+      const data = (await response.json()) as { error?: string; alreadyContacted?: boolean };
+      if (!response.ok) throw new Error(data.error || "Could not mark lead as contacted.");
+      setStatusMessage(
+        data.alreadyContacted
+          ? "Lead was already marked as contacted."
+          : "Lead marked as contacted. 10-minute uncontacted owner reminder suppressed.",
+      );
+      await loadLead();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not mark lead as contacted.");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function triggerDemoOwnerReminder() {
+    setBusyAction("owner-reminder");
+    setStatusMessage(null);
+    setError(null);
+    try {
+      const response = await fetch("/api/demo/trigger-owner-reminder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId }),
+      });
+      const data = (await response.json()) as {
+        error?: string;
+        stats?: { sent: number };
+      };
+      if (!response.ok) throw new Error(data.error || "Could not trigger reminder.");
+      setStatusMessage(
+        data.stats?.sent
+          ? "10-minute uncontacted owner reminder email generated and logged."
+          : "Reminder skipped (lead is already contacted, booked, or reminded).",
+      );
+      await loadLead();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not trigger reminder.");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function simulateFollowUp(sequenceDay: number) {
     setBusyAction(`sim:${sequenceDay}`);
     setStatusMessage(null);
@@ -223,14 +279,42 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadLead()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[#D4D4CE] bg-white px-3 py-2 text-xs font-medium text-[#374151] hover:bg-[#FAF9F6]"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {lead.contactedAt ? (
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Contacted ({new Date(lead.contactedAt).toLocaleTimeString()})
+            </span>
+          ) : (
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => void markContacted()}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#2F4F46] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#233C35] disabled:opacity-50"
+            >
+              <PhoneCall className="h-3.5 w-3.5" />
+              {busyAction === "contacted" ? "Saving..." : "Mark as contacted"}
+            </button>
+          )}
+          {lead.isDemo && !lead.contactedAt && !lead.ownerReminderSentAt && (
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => void triggerDemoOwnerReminder()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100 disabled:opacity-50"
+            >
+              Demo: Trigger 10m Reminder
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void loadLead()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#D4D4CE] bg-white px-3 py-2 text-xs font-medium text-[#374151] hover:bg-[#FAF9F6]"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {statusMessage && (
@@ -255,15 +339,34 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
             <dl className="mt-4 space-y-2.5 text-sm">
               <div className="flex justify-between gap-4 border-b border-[#F3F2EE] pb-2">
                 <dt className="text-[#6B7280]">Email</dt>
-                <dd className="font-medium text-[#1C2321]">{lead.email}</dd>
+                <dd className="font-medium text-[#1C2321]">
+                  <a href={`mailto:${lead.email}`} className="text-[#2F4F46] hover:underline">
+                    {lead.email}
+                  </a>
+                </dd>
               </div>
               <div className="flex justify-between gap-4 border-b border-[#F3F2EE] pb-2">
                 <dt className="text-[#6B7280]">Phone</dt>
-                <dd className="font-medium text-[#1C2321]">{lead.phone}</dd>
+                <dd className="font-medium text-[#1C2321]">
+                  <a
+                    href={`tel:${lead.phone.replace(/\D/g, "")}`}
+                    className="text-[#2F4F46] hover:underline"
+                  >
+                    {lead.phone}
+                  </a>
+                </dd>
               </div>
               <div className="flex justify-between gap-4 border-b border-[#F3F2EE] pb-2">
-                <dt className="text-[#6B7280]">ZIP Code</dt>
-                <dd className="font-medium text-[#1C2321]">{lead.zipCode}</dd>
+                <dt className="text-[#6B7280]">Location</dt>
+                <dd className="font-medium text-[#1C2321]">
+                  {[lead.city, lead.state, lead.zipCode].filter(Boolean).join(" ")}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 border-b border-[#F3F2EE] pb-2">
+                <dt className="text-[#6B7280]">WhatsApp Opt-In</dt>
+                <dd className="font-medium text-[#1C2321]">
+                  {lead.whatsappOptIn ? "Yes (WhatsApp preferred)" : "No (Email / SMS)"}
+                </dd>
               </div>
               <div className="flex justify-between gap-4 border-b border-[#F3F2EE] pb-2">
                 <dt className="text-[#6B7280]">Project Type</dt>
