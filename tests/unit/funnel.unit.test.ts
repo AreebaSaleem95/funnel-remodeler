@@ -23,7 +23,16 @@ import {
 } from "@/lib/booking-url";
 import { classifyDatabaseError } from "@/lib/db";
 import { resolveTenantBySlugSafe } from "@/lib/tenant/resolver";
-import { canSendLiveEmails, isValidProductionSecret, validateProductionEnv } from "@/lib/config";
+import {
+  canSendLiveEmails,
+  canSendLiveSmtp,
+  formatSenderAddress,
+  isSmtpConfigured,
+  isValidProductionSecret,
+  resolveEffectiveSender,
+  resolveEmailDeliveryMode,
+  validateProductionEnv,
+} from "@/lib/config";
 import { checkRateLimit, resetRateLimits } from "@/lib/rate-limit";
 import {
   buildFollowUpIdempotencyKey,
@@ -302,6 +311,12 @@ describe("Security Primitives (Passwords, Sessions, Webhooks, Rate Limiting)", (
     expect(isValidProductionSecret("a".repeat(32), 32)).toBe(true);
 
     const integrationDefaults = {
+      smtpHost: "",
+      smtpPort: 465,
+      smtpUser: "",
+      smtpPassword: "",
+      smtpFromEmail: "demo@etalogics.com",
+      smtpFromName: "Oakline Kitchen & Bath",
       internalAlertEmail: "",
       googleServiceAccountJson: "",
       googleServiceAccountEmail: "",
@@ -357,6 +372,45 @@ describe("Security Primitives (Passwords, Sessions, Webhooks, Rate Limiting)", (
       ...integrationDefaults,
     });
     expect(issues.length).toBeGreaterThanOrEqual(5);
+
+    // SMTP configuration gating: simulation_only when EMAIL_LIVE_SENDING=false or password is placeholder
+    const smtpBase = {
+      appUrl: "https://funnel-remodeler.vercel.app",
+      defaultTenantSlug: "oakline-kitchen-bath",
+      emailLiveSending: false,
+      smtpHost: "smtp.hostinger.com",
+      smtpPort: 465,
+      smtpUser: "demo@etalogics.com",
+      smtpPassword: "real-mailbox-password-value",
+      smtpFromEmail: "demo@etalogics.com",
+      smtpFromName: "Oakline Kitchen & Bath",
+      resendApiKey: "re_placeholder_key",
+      emailFrom: "Oakline Kitchen & Bath <demo@etalogics.com>",
+      ownerNotificationEmail: "demo@etalogics.com",
+      bookingUrl: "https://cal.com/areeba-saleem-wmw8nywe",
+      bookingWebhookSecret: "b".repeat(32),
+      cronSecret: "c".repeat(32),
+      sessionSecret: "s".repeat(64),
+      internalAlertEmail: "demo@etalogics.com",
+      googleServiceAccountJson: "",
+      googleServiceAccountEmail: "",
+      googleServiceAccountPrivateKey: "",
+      isProduction: true,
+    };
+
+    expect(isSmtpConfigured(smtpBase)).toBe(true);
+    expect(canSendLiveSmtp(smtpBase)).toBe(false);
+    expect(resolveEmailDeliveryMode(smtpBase)).toBe("simulation_only");
+
+    const liveSmtp = { ...smtpBase, emailLiveSending: true };
+    expect(canSendLiveSmtp(liveSmtp)).toBe(true);
+    expect(resolveEmailDeliveryMode(liveSmtp)).toBe("live_smtp");
+    expect(
+      resolveEffectiveSender("Oakline Kitchen & Bath <quotes@oaklinekitchenbath.example.com>", liveSmtp),
+    ).toBe("Oakline Kitchen & Bath <demo@etalogics.com>");
+    expect(formatSenderAddress("Oakline\r\nBcc:evil@x.com", "demo@etalogics.com")).toBe(
+      "OaklineBcc:evil@x.com <demo@etalogics.com>",
+    );
   });
 
   it("configures vercel.json with a daily cron schedule compatible with Vercel Free plan", () => {

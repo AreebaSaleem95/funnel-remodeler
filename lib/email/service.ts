@@ -1,8 +1,10 @@
 import type { PrismaClient } from "@prisma/client";
+import { resolveEffectiveSender } from "@/lib/config";
 import { prisma } from "@/lib/db";
 import {
   defaultEmailTransport,
   type EmailTransport,
+  type EmailTransportResult,
 } from "@/lib/resend";
 
 export type EmailType =
@@ -65,14 +67,25 @@ export async function sendAndLogEmail(
     }
   }
 
-  const transportResult = await transport({
-    from: params.from,
-    to: params.to,
-    subject: params.subject,
-    html: params.html,
-    text: params.text,
-    idempotencyKey: params.idempotencyKey,
-  });
+  const effectiveFrom = resolveEffectiveSender(params.from);
+  let transportResult: EmailTransportResult;
+  try {
+    transportResult = await transport({
+      from: effectiveFrom,
+      to: params.to,
+      subject: params.subject,
+      html: params.html,
+      text: params.text,
+      idempotencyKey: params.idempotencyKey,
+    });
+  } catch (err) {
+    transportResult = {
+      success: false,
+      simulated: false,
+      messageId: null,
+      errorMessage: err instanceof Error ? err.message : "Unexpected email transport error.",
+    };
+  }
 
   const status = transportResult.success
     ? transportResult.simulated

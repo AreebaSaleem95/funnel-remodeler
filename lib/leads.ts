@@ -6,8 +6,11 @@ import type {
   ScheduledFollowUp,
   Tenant,
 } from "@prisma/client";
+import { renderCustomerConfirmationEmail } from "@/emails/templates";
+import { resolveConsultationBookingUrl } from "@/lib/booking-url";
+import { getAppConfig } from "@/lib/config";
 import { prisma } from "@/lib/db";
-import type { SendAndLogEmailOutcome } from "@/lib/email/service";
+import { sendAndLogEmail, type SendAndLogEmailOutcome } from "@/lib/email/service";
 import {
   enqueueLeadDeliveries,
   processPendingDeliveries,
@@ -160,10 +163,59 @@ export async function createQuoteLead(params: {
   });
 
   const effectiveEmailTransport = params.executors?.emailTransport ?? params.transport;
+  const config = getAppConfig();
 
-  // Email-confirm step removed by product design: the team calls/texts in minutes to book
-  // the free in-home design visit. Process durable lead deliveries immediately (owner_email
-  // ALWAYS + google_sheets / CRM webhook if enabled). Each destination runs independently.
+  // 1. Send immediate transactional Lead Submission Confirmation to the homeowner.
+  // Wrapped safely so SMTP/provider outages NEVER block or fail lead capture.
+  let customerEmail: SendAndLogEmailOutcome | undefined;
+  try {
+    const renderedConfirm = renderCustomerConfirmationEmail(
+      {
+        name: tenant.name,
+        primaryColor: tenant.primaryColor,
+        bookingUrl: resolveConsultationBookingUrl(tenant.bookingUrl),
+        phone: tenant.phone || "(512) 555-0194",
+        serviceArea: tenant.serviceArea || "Greater Austin & Central Texas",
+        isDemo: tenant.isDemo,
+      },
+      {
+        id: lead.id,
+        fullName: lead.fullName,
+        email: lead.email,
+        phone: lead.phone,
+        zipCode: lead.zipCode,
+        projectType: lead.projectType,
+        propertyType: lead.propertyType,
+        budget: lead.budget,
+        projectTimeline: lead.projectTimeline,
+        projectDescription: lead.projectDescription,
+        createdAt: lead.createdAt,
+        unsubscribeUrl: `${config.appUrl}/api/unsubscribe?token=${encodeURIComponent(lead.unsubscribeToken)}`,
+        adminLeadUrl: `${config.appUrl}/admin/leads/${lead.id}`,
+      },
+    );
+
+    customerEmail = await sendAndLogEmail({
+      db,
+      transport: effectiveEmailTransport,
+      tenantId: tenant.id,
+      leadId: lead.id,
+      emailType: "customer_confirmation",
+      category: "transactional",
+      from: tenant.senderEmail,
+      to: lead.email,
+      subject: renderedConfirm.subject,
+      html: renderedConfirm.html,
+      text: renderedConfirm.text,
+      idempotencyKey: `customer_confirm:${tenant.id}:${lead.id}`,
+      now,
+    });
+  } catch (err) {
+    console.error("[leads] Unexpected customer confirmation email error:", err);
+  }
+
+  // 2. Process durable lead deliveries immediately (owner_email ALWAYS + google_sheets / CRM webhook
+  // if enabled). Each destination runs independently and never causes lead submission to fail.
   let deliveryBatch: DeliveryBatchResult | undefined;
   try {
     deliveryBatch = await processPendingDeliveries({
@@ -185,7 +237,6 @@ export async function createQuoteLead(params: {
       tenantId: tenant.id,
       leadId: lead.id,
       emailType: "owner_notification",
-      recipient: tenant.ownerEmail,
     },
     orderBy: { createdAt: "desc" },
   });
@@ -212,7 +263,7 @@ export async function createQuoteLead(params: {
     scheduledFollowUps,
     deliveries: updatedDeliveries.length > 0 ? updatedDeliveries : deliveries,
     deliveryBatch,
-    customerEmail: undefined,
+    customerEmail,
     ownerEmail,
   };
 }

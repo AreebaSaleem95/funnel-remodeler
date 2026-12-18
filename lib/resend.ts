@@ -1,6 +1,11 @@
 import crypto from "crypto";
 import { Resend } from "resend";
-import { canSendLiveEmails, getAppConfig } from "@/lib/config";
+import {
+  getAppConfig,
+  resolveEffectiveSender,
+  resolveEmailDeliveryMode,
+} from "@/lib/config";
+import { sendViaSmtp } from "@/lib/email/smtp";
 
 export interface EmailSendPayload {
   from: string;
@@ -35,8 +40,9 @@ export const defaultEmailTransport: EmailTransport = async (
   payload: EmailSendPayload,
 ): Promise<EmailTransportResult> => {
   const config = getAppConfig();
+  const mode = resolveEmailDeliveryMode(config, payload.from);
 
-  if (!canSendLiveEmails(config, payload.from)) {
+  if (mode === "simulation_only") {
     return {
       success: true,
       simulated: true,
@@ -44,11 +50,21 @@ export const defaultEmailTransport: EmailTransport = async (
     };
   }
 
+  if (mode === "live_smtp") {
+    return sendViaSmtp(
+      {
+        ...payload,
+        from: resolveEffectiveSender(payload.from, config),
+      },
+      config,
+    );
+  }
+
   try {
     const resend = getResendClient(config.resendApiKey);
     const response = await resend.emails.send(
       {
-        from: payload.from,
+        from: resolveEffectiveSender(payload.from, config),
         to: payload.to,
         subject: payload.subject,
         html: payload.html,

@@ -11,7 +11,8 @@
 
 import type { IntegrationDelivery, Lead, Prisma, PrismaClient, Tenant } from "@prisma/client";
 import { renderOwnerNotificationEmail } from "@/emails/templates";
-import { getAppConfig } from "@/lib/config";
+import { resolveConsultationBookingUrl } from "@/lib/booking-url";
+import { getAppConfig, resolveEffectiveOwnerEmail } from "@/lib/config";
 import { prisma } from "@/lib/db";
 import { sendAndLogEmail } from "@/lib/email/service";
 import {
@@ -350,7 +351,7 @@ export async function processPendingDeliveries(options?: {
         {
           name: tenant.name,
           primaryColor: tenant.primaryColor,
-          bookingUrl: tenant.bookingUrl,
+          bookingUrl: resolveConsultationBookingUrl(tenant.bookingUrl),
           phone: tenant.phone || "(512) 555-0194",
           serviceArea: tenant.serviceArea || "Greater Austin & Central Texas",
           isDemo: tenant.isDemo,
@@ -380,7 +381,7 @@ export async function processPendingDeliveries(options?: {
         emailType: "owner_notification",
         category: "transactional",
         from: tenant.senderEmail,
-        to: tenant.ownerEmail,
+        to: resolveEffectiveOwnerEmail(tenant.ownerEmail, config),
         subject: rendered.subject,
         html: rendered.html,
         text: rendered.text,
@@ -390,7 +391,7 @@ export async function processPendingDeliveries(options?: {
 
       success = res.success;
       externalReference = res.providerMessageId ?? res.emailLogId;
-      responseSnippet = res.simulated ? "Simulated Resend delivery" : "Resend accepted";
+      responseSnippet = res.simulated ? "Simulated email delivery" : "Email accepted by provider";
       errorMessage = res.errorMessage ?? null;
     } else {
       errorMessage = `Unsupported destination type: ${delivery.destinationType}`;

@@ -42,11 +42,11 @@ async function main() {
       name: "Oakline Kitchen & Bath",
       primaryColor: "#2F4F46",
       accentColor: "#1F2937",
-      ownerEmail: process.env.OWNER_NOTIFICATION_EMAIL || "owner@oaklinekitchenbath.example.com",
+      ownerEmail: process.env.OWNER_NOTIFICATION_EMAIL || "demo@etalogics.com",
       bookingUrl:
         process.env.BOOKING_URL || "https://cal.com/areeba-saleem-wmw8nywe",
       senderEmail:
-        process.env.EMAIL_FROM || "Oakline Kitchen & Bath <quotes@oaklinekitchenbath.example.com>",
+        process.env.EMAIL_FROM || "Oakline Kitchen & Bath <demo@etalogics.com>",
       phone: "(512) 555-0194",
       serviceArea: "Greater Austin & Central Texas (Demo Service Area)",
       timezone: "America/Chicago",
@@ -65,11 +65,11 @@ async function main() {
       slug: "oakline-kitchen-bath",
       primaryColor: "#2F4F46",
       accentColor: "#1F2937",
-      ownerEmail: process.env.OWNER_NOTIFICATION_EMAIL || "owner@oaklinekitchenbath.example.com",
+      ownerEmail: process.env.OWNER_NOTIFICATION_EMAIL || "demo@etalogics.com",
       bookingUrl:
         process.env.BOOKING_URL || "https://cal.com/areeba-saleem-wmw8nywe",
       senderEmail:
-        process.env.EMAIL_FROM || "Oakline Kitchen & Bath <quotes@oaklinekitchenbath.example.com>",
+        process.env.EMAIL_FROM || "Oakline Kitchen & Bath <demo@etalogics.com>",
       phone: "(512) 555-0194",
       serviceArea: "Greater Austin & Central Texas (Demo Service Area)",
       timezone: "America/Chicago",

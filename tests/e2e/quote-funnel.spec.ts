@@ -135,7 +135,7 @@ test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E", () => {
     await expect(page.getByText("Day 3 Follow-Up").first()).toBeVisible();
     await expect(page.getByText(/Day 7 Follow-Up\s+pending/i)).toBeVisible();
     await expect(page.getByRole("button", { name: /owner notification/i })).toBeVisible();
-    await expect(page.getByRole("button", { name: /customer confirmation/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /customer confirmation/i })).toBeVisible();
 
     // 6. Trigger Demo Day 1 Follow-Up immediately
     await page.getByRole("button", { name: "Demo: Trigger Day 1" }).click();

@@ -213,9 +213,10 @@ describe("Integrations & Follow-Up Toggle PostgreSQL Integration Tests", () => {
       byDest.webhook.idempotencyKey,
     );
 
-    // 5. Owner notification email sent (email-confirm step removed by design)
-    expect(sent).toHaveLength(1);
-    expect(sent[0].to).toBe(oakline.ownerEmail);
+    // 5. Customer confirmation + owner notification emails both sent
+    expect(sent).toHaveLength(2);
+    expect(sent[0].to).toBe("claire.morales@example.com");
+    expect(sent[1].to).toBe(oakline.ownerEmail);
 
     // 6. Force a manual retry on Google Sheets delivery -> idempotency prevents duplicate row!
     await testDb.integrationDelivery.update({
@@ -387,7 +388,7 @@ describe("Integrations & Follow-Up Toggle PostgreSQL Integration Tests", () => {
     });
     expect(leadB.scheduledFollowUps).toHaveLength(0);
     expect(leadB.lead.followUpStatus).toBe("suppressed");
-    expect(sent.length - sentBeforeLeadB).toBe(1); // owner alert only (email-confirm removed)
+    expect(sent.length - sentBeforeLeadB).toBe(2); // transactional customer confirm + owner alert still execute
 
     // 4. Summit (other tenant) is completely unaffected by Oakline turning OFF
     const summitLead = await createQuoteLead({

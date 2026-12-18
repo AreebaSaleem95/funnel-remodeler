@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import {
-  canSendLiveEmails,
   getAppConfig,
   isPlaceholderValue,
+  isSmtpConfigured,
   isValidProductionSecret,
+  resolveEmailDeliveryMode,
 } from "@/lib/config";
 import { classifyDatabaseError, prisma } from "@/lib/db";
 
@@ -14,7 +15,8 @@ export async function GET() {
   const rawDbUrl = (process.env.DATABASE_URL || "").trim();
   const databaseConfigured = Boolean(rawDbUrl) && !isPlaceholderValue(rawDbUrl);
   const sessionConfigured = !config.isProduction || isValidProductionSecret(config.sessionSecret, 32);
-  const emailMode = canSendLiveEmails(config) ? "live_resend" : "simulation_only";
+  const emailMode = resolveEmailDeliveryMode(config);
+  const smtpConfigured = isSmtpConfigured(config);
 
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -51,6 +53,8 @@ export async function GET() {
       schemaReady: true,
       seeded: tenantCount > 0 && adminCount > 0,
       sessionConfigured,
+      smtpConfigured,
+      senderEmail: config.smtpFromEmail,
       emailMode,
       timestamp: new Date().toISOString(),
     });
