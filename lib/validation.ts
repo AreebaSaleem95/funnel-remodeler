@@ -1,15 +1,24 @@
 import { z } from "zod";
 
-export const PROJECT_TYPES = ["kitchen", "bathroom", "both"] as const;
-export const PROPERTY_TYPES = ["single_family", "condo", "townhouse", "other"] as const;
+export const PROJECT_TYPES = ["kitchen", "bathroom", "full_home", "both", "other"] as const;
+export const PROPERTY_TYPES = [
+  "house",
+  "apartment",
+  "single_family",
+  "condo",
+  "townhouse",
+  "other",
+] as const;
 export const BUDGET_RANGES = [
   "$5,000–$15,000",
   "$15,000–$30,000",
   "$30,000–$50,000",
   "$50,000+",
+  "Not sure yet",
 ] as const;
 export const PROJECT_TIMELINES = [
   "immediately",
+  "within_1_month",
   "1_3_months",
   "3_6_months",
   "flexible",
@@ -19,10 +28,14 @@ export const BOOKING_STATUSES = ["not_booked", "booked", "cancelled"] as const;
 export const PROJECT_TYPE_LABELS: Record<(typeof PROJECT_TYPES)[number], string> = {
   kitchen: "Kitchen Remodeling",
   bathroom: "Bathroom Remodeling",
+  full_home: "Full Home Remodeling",
   both: "Kitchen & Bathroom Remodeling",
+  other: "Other Remodeling Project",
 };
 
 export const PROPERTY_TYPE_LABELS: Record<(typeof PROPERTY_TYPES)[number], string> = {
+  house: "House",
+  apartment: "Apartment",
   single_family: "Single-Family Home",
   condo: "Condo",
   townhouse: "Townhouse",
@@ -30,9 +43,10 @@ export const PROPERTY_TYPE_LABELS: Record<(typeof PROPERTY_TYPES)[number], strin
 };
 
 export const TIMELINE_LABELS: Record<(typeof PROJECT_TIMELINES)[number], string> = {
-  immediately: "ASAP",
-  "1_3_months": "1–3 months",
-  "3_6_months": "3–6 months",
+  immediately: "Immediately",
+  within_1_month: "Within 1 month",
+  "1_3_months": "Within 3 months",
+  "3_6_months": "Within 6 months",
   flexible: "Just exploring",
 };
 
@@ -85,6 +99,11 @@ export const quoteRequestSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{5}(-\d{4})?$/, "Please enter a valid 5-digit US ZIP code."),
+  city: z
+    .string()
+    .trim()
+    .max(80, "City name is too long.")
+    .optional(),
   projectType: z.enum(PROJECT_TYPES, {
     errorMap: () => ({ message: "Please select a project type." }),
   }),
@@ -93,7 +112,7 @@ export const quoteRequestSchema = z.object({
       errorMap: () => ({ message: "Please select a property type." }),
     })
     .optional()
-    .default("single_family"),
+    .default("house"),
   budget: z
     .union([z.enum(BUDGET_RANGES), z.literal("Not specified"), z.literal("")])
     .optional()

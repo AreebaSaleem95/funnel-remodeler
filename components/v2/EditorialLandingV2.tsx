@@ -4,8 +4,15 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ConsultationBookingSection } from "@/components/booking/ConsultationBookingSection";
+import { resolveConsultationBookingUrl } from "@/lib/booking-url";
 import type { PublicTenantConfig } from "@/lib/tenant/resolver";
-import type { PROJECT_TIMELINES, PROJECT_TYPES } from "@/lib/validation";
+import type {
+  BUDGET_RANGES,
+  PROJECT_TIMELINES,
+  PROJECT_TYPES,
+  PROPERTY_TYPES,
+} from "@/lib/validation";
 
 interface EditorialLandingV2Props {
   tenant: PublicTenantConfig;
@@ -130,17 +137,35 @@ const V2_REVIEWS = [
 ];
 
 const V2_PROJECT_OPTIONS: Array<{ value: (typeof PROJECT_TYPES)[number]; label: string }> = [
-  { value: "kitchen", label: "Kitchen" },
-  { value: "bathroom", label: "Bathroom" },
-  { value: "both", label: "Both (Kitchen & Bath)" },
+  { value: "kitchen", label: "Kitchen Remodeling" },
+  { value: "bathroom", label: "Bathroom Remodeling" },
+  { value: "full_home", label: "Full Home Remodeling" },
+  { value: "other", label: "Other" },
+];
+
+const V2_PROPERTY_OPTIONS: Array<{ value: (typeof PROPERTY_TYPES)[number]; label: string }> = [
+  { value: "house", label: "House" },
+  { value: "apartment", label: "Apartment" },
+  { value: "other", label: "Other" },
+];
+
+const V2_BUDGET_OPTIONS: Array<{ value: (typeof BUDGET_RANGES)[number]; label: string }> = [
+  { value: "$5,000–$15,000", label: "$5,000 – $15,000" },
+  { value: "$15,000–$30,000", label: "$15,000 – $30,000" },
+  { value: "$30,000–$50,000", label: "$30,000 – $50,000" },
+  { value: "$50,000+", label: "$50,000+" },
+  { value: "Not sure yet", label: "Not sure yet" },
 ];
 
 const V2_TIMELINE_OPTIONS: Array<{ value: (typeof PROJECT_TIMELINES)[number]; label: string }> = [
-  { value: "immediately", label: "ASAP" },
-  { value: "1_3_months", label: "1–3 months" },
-  { value: "3_6_months", label: "3–6 months" },
+  { value: "immediately", label: "Immediately" },
+  { value: "within_1_month", label: "Within 1 month" },
+  { value: "1_3_months", label: "Within 3 months" },
+  { value: "3_6_months", label: "Within 6 months" },
   { value: "flexible", label: "Just exploring" },
 ];
+
+const V2_STEP_TITLES = ["Project", "Details", "Location", "Contact"] as const;
 
 function clamp01(val: number): number {
   return Math.max(0, Math.min(1, val));
@@ -172,12 +197,17 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
   const [navSolid, setNavSolid] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Short multi-step free in-home design visit form — wired directly to hardened POST /api/leads
+  // 4-step remodeling quote form — wired directly to hardened POST /api/leads
+  const submittingRef = useRef(false);
   const [formStep, setFormStep] = useState<1 | 2 | 3 | 4>(1);
-  const [projectType, setProjectType] = useState<(typeof PROJECT_TYPES)[number]>("kitchen");
-  const [projectTimeline, setProjectTimeline] =
-    useState<(typeof PROJECT_TIMELINES)[number]>("1_3_months");
+  const [projectType, setProjectType] = useState<(typeof PROJECT_TYPES)[number] | "">("");
+  const [propertyType, setPropertyType] = useState<(typeof PROPERTY_TYPES)[number]>("house");
+  const [budget, setBudget] = useState<(typeof BUDGET_RANGES)[number] | "">("");
+  const [projectTimeline, setProjectTimeline] = useState<(typeof PROJECT_TIMELINES)[number] | "">(
+    "",
+  );
   const [zipCode, setZipCode] = useState("");
+  const [city, setCity] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -186,6 +216,8 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
   const [companyWebsite, setCompanyWebsite] = useState(""); // Anti-spam honeypot
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+
+  const calBookingUrl = resolveConsultationBookingUrl(tenant.bookingUrl);
 
   const brandShort = tenant.name.split(/\s+/)[0] || "Oakline";
   const phoneDigits = tenant.phone.replace(/\D/g, "");
@@ -339,8 +371,11 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
   function handleFillDemoSample() {
     const stamp = String(Date.now()).slice(-5);
     setProjectType("kitchen");
+    setPropertyType("house");
+    setBudget("$30,000–$50,000");
     setProjectTimeline("1_3_months");
     setZipCode("78704");
+    setCity("Austin");
     setFullName("Evelyn Brooks");
     setPhone("(512) 555-0196");
     setEmail(`evelyn.brooks.v2.${stamp}@example.com`);
@@ -350,6 +385,28 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
     setEmailConsent(true);
     setFormMsg(null);
     setFormStep(4);
+  }
+
+  function handleStep1Next() {
+    if (!projectType) {
+      setFormMsg({ kind: "err", text: "Please select your project type." });
+      return;
+    }
+    setFormMsg(null);
+    setFormStep(2);
+  }
+
+  function handleStep2Next() {
+    if (!budget) {
+      setFormMsg({ kind: "err", text: "Please select an estimated project budget." });
+      return;
+    }
+    if (!projectTimeline) {
+      setFormMsg({ kind: "err", text: "Please choose when you would like to start." });
+      return;
+    }
+    setFormMsg(null);
+    setFormStep(3);
   }
 
   function handleZipNext() {
@@ -363,8 +420,19 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
 
   async function handleEstimateSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current) return;
     setFormMsg(null);
 
+    if (!projectType) {
+      setFormStep(1);
+      setFormMsg({ kind: "err", text: "Please select your project type." });
+      return;
+    }
+    if (!budget || !projectTimeline) {
+      setFormStep(2);
+      setFormMsg({ kind: "err", text: "Please choose your estimated budget and start timeline." });
+      return;
+    }
     if (!/^\d{5}(-\d{4})?$/.test(zipCode.trim())) {
       setFormStep(3);
       setFormMsg({ kind: "err", text: "Please enter a valid 5-digit US ZIP code." });
@@ -374,21 +442,22 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
       setFormMsg({ kind: "err", text: "Please enter your full name." });
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setFormMsg({ kind: "err", text: "Please enter a valid email address." });
+      return;
+    }
     const digits = phone.replace(/\D/g, "");
     if (!(digits.length === 10 || (digits.length === 11 && digits.startsWith("1")))) {
       setFormMsg({ kind: "err", text: "Please enter a valid 10-digit US phone number." });
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setFormMsg({ kind: "err", text: "Please enter a valid email address." });
       return;
     }
 
     const finalDescription =
       projectDescription.trim().length > 0
         ? projectDescription.trim()
-        : `Free in-home design visit request (${FINISHES[activeFinish].name} finish, ${projectType}, ZIP ${zipCode.trim()}).`;
+        : `Free design consultation request (${FINISHES[activeFinish].name} finish, ${projectType}, ZIP ${zipCode.trim()}).`;
 
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const searchParams = new URLSearchParams(window.location.search);
@@ -401,7 +470,10 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
           email: email.trim(),
           phone: phone.trim(),
           zipCode: zipCode.trim(),
+          city: city.trim() || undefined,
           projectType,
+          propertyType,
+          budget,
           projectTimeline,
           projectDescription: finalDescription,
           emailConsent,
@@ -426,20 +498,34 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
           kind: "err",
           text: data.error || `Could not submit your request. Call us at ${tenant.phone}.`,
         });
+        submittingRef.current = false;
         setSubmitting(false);
         return;
+      }
+
+      try {
+        window.sessionStorage.setItem(
+          "oakline_recent_lead",
+          JSON.stringify({
+            leadId: data.leadId || "",
+            fullName: (data.fullName || fullName).trim(),
+            email: email.trim().toLowerCase(),
+          }),
+        );
+      } catch {
+        // Ignore storage errors
       }
 
       const params = new URLSearchParams();
       if (data.leadId) params.set("leadId", data.leadId);
       if (data.fullName) params.set("name", data.fullName);
-      if (data.bookingUrl) params.set("bookingUrl", data.bookingUrl);
       router.push(`/thank-you?${params.toString()}`);
     } catch {
       setFormMsg({
         kind: "err",
         text: `Network error while sending your request. Call us at ${tenant.phone}.`,
       });
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -478,6 +564,15 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
           <Link href="/admin" onClick={() => setMenuOpen(false)}>
             Admin
           </Link>
+          <a
+            href={calBookingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-cal-booking-cta="v2-header"
+            onClick={() => setMenuOpen(false)}
+          >
+            Book call
+          </a>
           <a href="#estimate" className="v2-btn v2-btn-sm" onClick={() => setMenuOpen(false)}>
             Free design visit
           </a>
@@ -848,6 +943,14 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
           </div>
         </section>
 
+        {/* Consultation Booking Section (Cal.com) */}
+        <ConsultationBookingSection
+          bookingUrl={calBookingUrl}
+          tenantName={tenant.name}
+          phone={tenant.phone}
+          variant="v2"
+        />
+
         {/* Free In-Home Design Visit Form + Nearby Reviews — Connected to PostgreSQL, Google Sheets, Zapier & Follow-Up Engine */}
         <section id="estimate" className="v2-estimate v2-section">
           <div className="v2-wrap v2-estimate-wrap">
@@ -858,8 +961,8 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
                 <em>design visit.</em>
               </h2>
               <p>
-                Answer 3 quick questions about your project. We&apos;ll call or text you in the
-                next few minutes to book your free in-home design visit.
+                Complete our short 4-step project questionnaire. Our team will review your project
+                details and contact you shortly, or you can schedule a call directly.
               </p>
 
               <div className="v2-near-reviews">
@@ -904,7 +1007,9 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
               </div>
 
               <div className="v2-step-head">
-                <span>Step {formStep} of 4 · Free In-Home Design Visit</span>
+                <span>
+                  Step {formStep} of 4 · {V2_STEP_TITLES[formStep - 1]}
+                </span>
                 {tenant.isDemo && (
                   <button
                     type="button"
@@ -915,85 +1020,179 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
                   </button>
                 )}
               </div>
+              <div className="v2-step-pills" aria-label="Form progress">
+                {V2_STEP_TITLES.map((title, idx) => {
+                  const num = (idx + 1) as 1 | 2 | 3 | 4;
+                  const stateClass =
+                    formStep === num ? "current" : formStep > num ? "done" : "";
+                  return (
+                    <button
+                      key={title}
+                      type="button"
+                      disabled={formStep <= num}
+                      className={`v2-step-pill ${stateClass}`}
+                      onClick={() => {
+                        if (num < formStep) {
+                          setFormMsg(null);
+                          setFormStep(num);
+                        }
+                      }}
+                    >
+                      <span>{num}</span> {title}
+                    </button>
+                  );
+                })}
+              </div>
               <div className="v2-step-bar">
                 <span style={{ width: `${formStep * 25}%` }} />
               </div>
 
               {formStep === 1 && (
                 <div className="v2-step-group">
-                  <p className="v2-step-title">What are you remodeling?</p>
-                  <div className="v2-choice-grid">
+                  <p className="v2-step-title">What type of project are you planning? *</p>
+                  <div className="v2-choice-grid v2-choice-grid-2">
                     {V2_PROJECT_OPTIONS.map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
                         data-v2-project={opt.value}
+                        aria-pressed={projectType === opt.value}
                         className={`v2-choice ${projectType === opt.value ? "on" : ""}`}
                         onClick={() => {
                           setProjectType(opt.value);
                           setFormMsg(null);
-                          setFormStep(2);
                         }}
                       >
                         {opt.label}
                       </button>
                     ))}
+                  </div>
+
+                  <p className="v2-sub-label">What type of property do you own? *</p>
+                  <div className="v2-choice-grid v2-choice-grid-3">
+                    {V2_PROPERTY_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        data-v2-property={opt.value}
+                        aria-pressed={propertyType === opt.value}
+                        className={`v2-choice ${propertyType === opt.value ? "on" : ""}`}
+                        onClick={() => {
+                          setPropertyType(opt.value);
+                          setFormMsg(null);
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="v2-form-actions">
+                    <button type="button" className="v2-btn v2-btn-light" onClick={handleStep1Next}>
+                      Continue &rarr;
+                    </button>
                   </div>
                 </div>
               )}
 
               {formStep === 2 && (
                 <div className="v2-step-group">
-                  <p className="v2-step-title">When are you hoping to start?</p>
-                  <div className="v2-choice-grid">
-                    {V2_TIMELINE_OPTIONS.map((opt) => (
+                  <p className="v2-step-title">What is your estimated project budget? *</p>
+                  <div className="v2-choice-grid v2-choice-grid-2">
+                    {V2_BUDGET_OPTIONS.map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
-                        data-v2-timeline={opt.value}
-                        className={`v2-choice ${projectTimeline === opt.value ? "on" : ""}`}
+                        data-v2-budget={opt.value}
+                        aria-pressed={budget === opt.value}
+                        className={`v2-choice ${budget === opt.value ? "on" : ""}`}
                         onClick={() => {
-                          setProjectTimeline(opt.value);
+                          setBudget(opt.value);
                           setFormMsg(null);
-                          setFormStep(3);
                         }}
                       >
                         {opt.label}
                       </button>
                     ))}
                   </div>
-                  <button
-                    type="button"
-                    className="v2-step-back"
-                    onClick={() => setFormStep(1)}
-                  >
-                    &larr; Back
-                  </button>
+
+                  <p className="v2-sub-label">When would you like to start? *</p>
+                  <div className="v2-choice-grid v2-choice-grid-2">
+                    {V2_TIMELINE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        data-v2-timeline={opt.value}
+                        aria-pressed={projectTimeline === opt.value}
+                        className={`v2-choice ${projectTimeline === opt.value ? "on" : ""}`}
+                        onClick={() => {
+                          setProjectTimeline(opt.value);
+                          setFormMsg(null);
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="v2-form-actions">
+                    <button
+                      type="button"
+                      className="v2-step-back"
+                      onClick={() => setFormStep(1)}
+                    >
+                      &larr; Back
+                    </button>
+                    <button type="button" className="v2-btn v2-btn-light" onClick={handleStep2Next}>
+                      Continue &rarr;
+                    </button>
+                  </div>
                 </div>
               )}
 
               {formStep === 3 && (
                 <div className="v2-step-group">
-                  <label>
-                    What is your project ZIP code? *
-                    <input
-                      id="v2-zipCode"
-                      name="zipCode"
-                      inputMode="numeric"
-                      maxLength={10}
-                      autoComplete="postal-code"
-                      required
-                      placeholder="78704"
-                      value={zipCode}
-                      onChange={(e) => setZipCode(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleZipNext();
-                        }
-                      }}
-                    />
-                  </label>
+                  <p className="v2-step-title">Where is your project located?</p>
+                  <div className="v2-row">
+                    <label>
+                      ZIP Code *
+                      <input
+                        id="v2-zipCode"
+                        name="zipCode"
+                        inputMode="numeric"
+                        maxLength={10}
+                        autoComplete="postal-code"
+                        required
+                        placeholder="78704"
+                        value={zipCode}
+                        onChange={(e) => setZipCode(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleZipNext();
+                          }
+                        }}
+                      />
+                    </label>
+                    <label>
+                      City (Optional)
+                      <input
+                        id="v2-city"
+                        name="city"
+                        autoComplete="address-level2"
+                        maxLength={80}
+                        placeholder="Austin"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleZipNext();
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
                   <div className="v2-form-actions">
                     <button
                       type="button"
@@ -1011,6 +1210,7 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
 
               {formStep === 4 && (
                 <div className="v2-step-group">
+                  <p className="v2-step-title">Contact information</p>
                   <label>
                     Full name *
                     <input
@@ -1026,6 +1226,19 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
 
                   <div className="v2-row">
                     <label>
+                      Email *
+                      <input
+                        id="v2-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        placeholder="jordan@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </label>
+                    <label>
                       Phone *
                       <input
                         id="v2-phone"
@@ -1039,23 +1252,10 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
                         onChange={(e) => setPhone(e.target.value)}
                       />
                     </label>
-                    <label>
-                      Email *
-                      <input
-                        id="v2-email"
-                        name="email"
-                        type="email"
-                        autoComplete="email"
-                        required
-                        placeholder="jordan@example.com"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                      />
-                    </label>
                   </div>
 
                   <label>
-                    Anything we should know? (Optional)
+                    Additional project details (Optional)
                     <textarea
                       id="v2-projectDescription"
                       name="projectDescription"
@@ -1074,8 +1274,8 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
                       onChange={(e) => setEmailConsent(e.target.checked)}
                     />
                     <span>
-                      I agree to be contacted by phone, text, or email about my free in-home design
-                      visit and project estimate.
+                      I agree to be contacted by phone, text, or email about my remodeling request
+                      and consultation.
                     </span>
                   </label>
 
@@ -1088,7 +1288,7 @@ export function EditorialLandingV2({ tenant }: EditorialLandingV2Props) {
                       &larr; Back
                     </button>
                     <button className="v2-btn v2-btn-light" type="submit" disabled={submitting}>
-                      {submitting ? "Sending..." : "Book my free in-home design visit"}
+                      {submitting ? "Sending..." : "Request My Free Design Visit"}
                     </button>
                   </div>
                 </div>

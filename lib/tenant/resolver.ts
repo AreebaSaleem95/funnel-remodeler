@@ -1,4 +1,5 @@
 import type { PrismaClient, Tenant } from "@prisma/client";
+import { resolveConsultationBookingUrl } from "@/lib/booking-url";
 import { getAppConfig } from "@/lib/config";
 import { classifyDatabaseError, prisma } from "@/lib/db";
 
@@ -53,7 +54,7 @@ export function toPublicTenantConfig(tenant: Tenant): PublicTenantConfig {
     logo: tenant.logo,
     primaryColor: tenant.primaryColor,
     accentColor: tenant.accentColor,
-    bookingUrl: tenant.bookingUrl,
+    bookingUrl: resolveConsultationBookingUrl(tenant.bookingUrl),
     phone: tenant.phone || "(512) 555-0194",
     serviceArea: tenant.serviceArea || "Greater Austin & Central Texas",
     isDemo: tenant.isDemo,

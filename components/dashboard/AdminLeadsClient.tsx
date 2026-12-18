@@ -173,9 +173,11 @@ export function AdminLeadsClient({ showMetrics = true }: { showMetrics?: boolean
               className="rounded-md border border-[#D4D4CE] bg-white px-3 py-2 text-sm text-[#1C2321]"
             >
               <option value="all">All Project Types</option>
-              <option value="kitchen">Kitchen</option>
-              <option value="bathroom">Bathroom</option>
+              <option value="kitchen">Kitchen Remodeling</option>
+              <option value="bathroom">Bathroom Remodeling</option>
+              <option value="full_home">Full Home Remodeling</option>
               <option value="both">Kitchen &amp; Bath</option>
+              <option value="other">Other</option>
             </select>
 
             <button

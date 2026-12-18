@@ -1,9 +1,14 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
-import type { PROJECT_TIMELINES, PROJECT_TYPES } from "@/lib/validation";
+import { ArrowLeft, ArrowRight, Check, MapPin, ShieldCheck } from "lucide-react";
+import type {
+  BUDGET_RANGES,
+  PROJECT_TIMELINES,
+  PROJECT_TYPES,
+  PROPERTY_TYPES,
+} from "@/lib/validation";
 
 interface QuoteRequestFormProps {
   tenantSlug: string;
@@ -11,14 +16,42 @@ interface QuoteRequestFormProps {
   isDemo?: boolean;
 }
 
+const STEP_LABELS: Array<{ num: 1 | 2 | 3 | 4; short: string; title: string }> = [
+  { num: 1, short: "Project", title: "Project Information" },
+  { num: 2, short: "Details", title: "Project Details" },
+  { num: 3, short: "Location", title: "Location" },
+  { num: 4, short: "Contact", title: "Contact Information" },
+];
+
 const PROJECT_OPTIONS: Array<{
   value: (typeof PROJECT_TYPES)[number];
   label: string;
   hint: string;
 }> = [
-  { value: "kitchen", label: "Kitchen", hint: "Cabinetry, islands, counters & layout" },
-  { value: "bathroom", label: "Bathroom", hint: "Showers, tubs, vanities & tile" },
-  { value: "both", label: "Both (Kitchen & Bath)", hint: "Coordinated multi-room remodel" },
+  { value: "kitchen", label: "Kitchen Remodeling", hint: "Cabinetry, islands, counters & layout" },
+  { value: "bathroom", label: "Bathroom Remodeling", hint: "Showers, tubs, vanities & tile" },
+  { value: "full_home", label: "Full Home Remodeling", hint: "Multi-room or whole-home renovation" },
+  { value: "other", label: "Other", hint: "Custom built-ins, laundry, or specialty space" },
+];
+
+const PROPERTY_OPTIONS: Array<{
+  value: (typeof PROPERTY_TYPES)[number];
+  label: string;
+}> = [
+  { value: "house", label: "House" },
+  { value: "apartment", label: "Apartment" },
+  { value: "other", label: "Other" },
+];
+
+const BUDGET_OPTIONS: Array<{
+  value: (typeof BUDGET_RANGES)[number];
+  label: string;
+}> = [
+  { value: "$5,000–$15,000", label: "$5,000 – $15,000" },
+  { value: "$15,000–$30,000", label: "$15,000 – $30,000" },
+  { value: "$30,000–$50,000", label: "$30,000 – $50,000" },
+  { value: "$50,000+", label: "$50,000+" },
+  { value: "Not sure yet", label: "Not sure yet" },
 ];
 
 const TIMELINE_OPTIONS: Array<{
@@ -26,10 +59,11 @@ const TIMELINE_OPTIONS: Array<{
   label: string;
   hint: string;
 }> = [
-  { value: "immediately", label: "ASAP", hint: "Ready to start planning right away" },
-  { value: "1_3_months", label: "1–3 months", hint: "Planning to begin soon" },
-  { value: "3_6_months", label: "3–6 months", hint: "Getting scope & pricing early" },
-  { value: "flexible", label: "Just exploring", hint: "Gathering ideas and budget options" },
+  { value: "immediately", label: "Immediately", hint: "Ready to get started right away" },
+  { value: "within_1_month", label: "Within 1 month", hint: "Finalizing contractor & scope soon" },
+  { value: "1_3_months", label: "Within 3 months", hint: "Planning layout and materials now" },
+  { value: "3_6_months", label: "Within 6 months", hint: "Budgeting ahead for upcoming work" },
+  { value: "flexible", label: "Just exploring", hint: "Comparing ideas and cost ranges" },
 ];
 
 const DEMO_SAMPLE_PROFILES = [
@@ -37,7 +71,10 @@ const DEMO_SAMPLE_PROFILES = [
     fullName: "Olivia Reynolds",
     phone: "(512) 555-0192",
     zipCode: "78704",
+    city: "Austin",
     projectType: "kitchen" as const,
+    propertyType: "house" as const,
+    budget: "$30,000–$50,000" as const,
     projectTimeline: "1_3_months" as const,
     projectDescription:
       "[DEMO] White oak island cabinetry, quartz counters, and recessed lighting.",
@@ -46,7 +83,10 @@ const DEMO_SAMPLE_PROFILES = [
     fullName: "Nathaniel Brooks",
     phone: "(512) 555-0147",
     zipCode: "78731",
+    city: "Austin",
     projectType: "bathroom" as const,
+    propertyType: "house" as const,
+    budget: "$15,000–$30,000" as const,
     projectTimeline: "immediately" as const,
     projectDescription:
       "[DEMO] Primary walk-in frameless shower and double vanity.",
@@ -55,12 +95,26 @@ const DEMO_SAMPLE_PROFILES = [
     fullName: "Elena Morales",
     phone: "(512) 555-0168",
     zipCode: "78745",
-    projectType: "both" as const,
+    city: "Round Rock",
+    projectType: "full_home" as const,
+    propertyType: "house" as const,
+    budget: "$50,000+" as const,
     projectTimeline: "3_6_months" as const,
     projectDescription:
-      "[DEMO] Kitchen remodel plus upstairs guest bathroom update.",
+      "[DEMO] Kitchen remodel plus primary and guest bathroom renovations.",
   },
 ];
+
+interface FieldErrors {
+  projectType?: string;
+  propertyType?: string;
+  budget?: string;
+  projectTimeline?: string;
+  zipCode?: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+}
 
 export function QuoteRequestForm({
   tenantSlug,
@@ -68,95 +122,171 @@ export function QuoteRequestForm({
   isDemo = false,
 }: QuoteRequestFormProps) {
   const router = useRouter();
+  const submittingRef = useRef(false);
+
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [sampleIndex, setSampleIndex] = useState(0);
 
+  // Step 1: Project Information
   const [projectType, setProjectType] = useState<(typeof PROJECT_TYPES)[number] | "">("");
+  const [propertyType, setPropertyType] = useState<(typeof PROPERTY_TYPES)[number] | "">("house");
+
+  // Step 2: Project Details
+  const [budget, setBudget] = useState<(typeof BUDGET_RANGES)[number] | "">("");
   const [projectTimeline, setProjectTimeline] = useState<(typeof PROJECT_TIMELINES)[number] | "">(
     "",
   );
+
+  // Step 3: Location
   const [zipCode, setZipCode] = useState("");
+  const [city, setCity] = useState("");
+
+  // Step 4: Contact Information
   const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
   const [emailConsent, setEmailConsent] = useState(true);
   const [companyWebsite, setCompanyWebsite] = useState(""); // Anti-spam honeypot
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
-  function handleSelectProject(val: (typeof PROJECT_TYPES)[number]) {
-    setProjectType(val);
-    setError(null);
-    setStep(2);
+  function clearFieldError(field: keyof FieldErrors) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
   }
 
-  function handleSelectTimeline(val: (typeof PROJECT_TIMELINES)[number]) {
-    setProjectTimeline(val);
-    setError(null);
-    setStep(3);
-  }
-
-  function handleZipNext() {
-    if (!/^\d{5}(-\d{4})?$/.test(zipCode.trim())) {
-      setError("Please enter a valid 5-digit US ZIP code.");
-      return;
+  function validateStep1(): boolean {
+    const errs: FieldErrors = {};
+    if (!projectType) errs.projectType = "Please select your project type.";
+    if (!propertyType) errs.propertyType = "Please select your property type.";
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setError("Please complete the required project selections below.");
+      return false;
     }
     setError(null);
-    setStep(4);
+    return true;
+  }
+
+  function validateStep2(): boolean {
+    const errs: FieldErrors = {};
+    if (!budget) errs.budget = "Please choose an estimated budget range.";
+    if (!projectTimeline) errs.projectTimeline = "Please choose when you'd like to start.";
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setError("Please select your estimated budget and preferred start timeline.");
+      return false;
+    }
+    setError(null);
+    return true;
+  }
+
+  function validateStep3(): boolean {
+    const errs: FieldErrors = {};
+    if (!/^\d{5}(-\d{4})?$/.test(zipCode.trim())) {
+      errs.zipCode = "Please enter a valid 5-digit US ZIP code (e.g. 78704).";
+    }
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setError(errs.zipCode || "Please enter a valid ZIP code.");
+      return false;
+    }
+    setError(null);
+    return true;
+  }
+
+  function validateStep4(): boolean {
+    const errs: FieldErrors = {};
+    if (fullName.trim().length < 2) {
+      errs.fullName = "Please enter your full name.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errs.email = "Please enter a valid email address.";
+    }
+    const digits = phone.replace(/\D/g, "");
+    if (!(digits.length === 10 || (digits.length === 11 && digits.startsWith("1")))) {
+      errs.phone = "Please enter a valid 10-digit US phone number.";
+    }
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setError("Please check the highlighted contact fields below.");
+      return false;
+    }
+    setError(null);
+    return true;
+  }
+
+  function handleStep1Next() {
+    if (validateStep1()) setStep(2);
+  }
+
+  function handleStep2Next() {
+    if (validateStep2()) setStep(3);
+  }
+
+  function handleStep3Next() {
+    if (validateStep3()) setStep(4);
+  }
+
+  function goToStep(target: 1 | 2 | 3 | 4) {
+    if (target < step) {
+      setError(null);
+      setFieldErrors({});
+      setStep(target);
+    }
   }
 
   function handleFillDemoSample() {
     const sample = DEMO_SAMPLE_PROFILES[sampleIndex % DEMO_SAMPLE_PROFILES.length];
     const stamp = String(Date.now()).slice(-5);
     setProjectType(sample.projectType);
+    setPropertyType(sample.propertyType);
+    setBudget(sample.budget);
     setProjectTimeline(sample.projectTimeline);
     setZipCode(sample.zipCode);
+    setCity(sample.city);
     setFullName(sample.fullName);
     setPhone(sample.phone);
     setEmail(`${sample.fullName.toLowerCase().replace(/\s+/g, ".")}.demo.${stamp}@example.com`);
     setProjectDescription(sample.projectDescription);
     setEmailConsent(true);
     setError(null);
+    setFieldErrors({});
     setStep(4);
     setSampleIndex((i) => i + 1);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current) return;
+
+    if (!validateStep1()) {
+      setStep(1);
+      return;
+    }
+    if (!validateStep2()) {
+      setStep(2);
+      return;
+    }
+    if (!validateStep3()) {
+      setStep(3);
+      return;
+    }
+    if (!validateStep4()) {
+      return;
+    }
+
+    submittingRef.current = true;
+    setSubmitting(true);
     setError(null);
 
-    if (!projectType) {
-      setStep(1);
-      setError("Please choose your project type.");
-      return;
-    }
-    if (!projectTimeline) {
-      setStep(2);
-      setError("Please choose your target timeline.");
-      return;
-    }
-    if (!/^\d{5}(-\d{4})?$/.test(zipCode.trim())) {
-      setStep(3);
-      setError("Please enter a valid 5-digit US ZIP code.");
-      return;
-    }
-    if (fullName.trim().length < 2) {
-      setError("Please enter your full name.");
-      return;
-    }
-    const digits = phone.replace(/\D/g, "");
-    if (!(digits.length === 10 || (digits.length === 11 && digits.startsWith("1")))) {
-      setError("Please enter a valid 10-digit US phone number.");
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-
-    setSubmitting(true);
     try {
       const searchParams = new URLSearchParams(window.location.search);
       const response = await fetch("/api/leads", {
@@ -168,7 +298,10 @@ export function QuoteRequestForm({
           email: email.trim(),
           phone: phone.trim(),
           zipCode: zipCode.trim(),
+          city: city.trim() || undefined,
           projectType,
+          propertyType,
+          budget,
           projectTimeline,
           projectDescription: projectDescription.trim(),
           emailConsent,
@@ -183,34 +316,61 @@ export function QuoteRequestForm({
 
       const data = (await response.json()) as {
         error?: string;
+        fieldErrors?: Record<string, string[]>;
         leadId?: string;
         bookingUrl?: string;
         fullName?: string;
       };
 
       if (!response.ok) {
+        if (data.fieldErrors) {
+          const mapped: FieldErrors = {};
+          for (const [k, msgs] of Object.entries(data.fieldErrors)) {
+            if (msgs && msgs[0]) mapped[k as keyof FieldErrors] = msgs[0];
+          }
+          setFieldErrors(mapped);
+        }
         setError(data.error || "Could not submit your request. Please try again.");
+        submittingRef.current = false;
         setSubmitting(false);
         return;
+      }
+
+      // Store non-sensitive prefill details in sessionStorage so email is never exposed in /thank-you URL
+      try {
+        window.sessionStorage.setItem(
+          "oakline_recent_lead",
+          JSON.stringify({
+            leadId: data.leadId || "",
+            fullName: (data.fullName || fullName).trim(),
+            email: email.trim().toLowerCase(),
+          }),
+        );
+      } catch {
+        // Ignore storage errors in restricted private browsing
       }
 
       const params = new URLSearchParams();
       if (data.leadId) params.set("leadId", data.leadId);
       if (data.fullName) params.set("name", data.fullName);
-      if (data.bookingUrl) params.set("bookingUrl", data.bookingUrl);
       router.push(`/thank-you?${params.toString()}`);
     } catch {
       setError("Network error while submitting your request. Please try again.");
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
+
+  const projectLabel = PROJECT_OPTIONS.find((o) => o.value === projectType)?.label || "Remodeling";
+  const propertyLabel = PROPERTY_OPTIONS.find((o) => o.value === propertyType)?.label || "Home";
+  const timelineLabel = TIMELINE_OPTIONS.find((o) => o.value === projectTimeline)?.label || "";
 
   return (
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="rounded-xl border border-[#E5E4DF] bg-white p-6 shadow-sm sm:p-8"
-      aria-label="Free in-home design visit request form"
+      className="rounded-xl border border-[#E5E4DF] bg-white p-5 shadow-sm sm:p-8"
+      aria-label="Remodeling quote request form"
     >
       {/* Anti-spam honeypot */}
       <div className="hidden" aria-hidden="true">
@@ -226,12 +386,15 @@ export function QuoteRequestForm({
         />
       </div>
 
-      {/* Header + Progress Bar */}
+      {/* Stepper Header + Progress Indicator */}
       <div className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2F4F46]">
-            Step {step} of 4 · Free In-Home Design Visit
-          </span>
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2F4F46]">
+              Step {step} of 4 · {STEP_LABELS[step - 1].title}
+            </span>
+            <p className="mt-0.5 text-xs text-[#6B7280]">Fields marked * are required</p>
+          </div>
           {isDemo && (
             <button
               type="button"
@@ -242,7 +405,45 @@ export function QuoteRequestForm({
             </button>
           )}
         </div>
-        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#ECECE7]">
+
+        {/* Numbered step indicators */}
+        <ol className="mt-4 grid grid-cols-4 gap-2" aria-label="Form progress">
+          {STEP_LABELS.map((item) => {
+            const isComplete = step > item.num;
+            const isCurrent = step === item.num;
+            return (
+              <li key={item.num}>
+                <button
+                  type="button"
+                  disabled={!isComplete}
+                  onClick={() => goToStep(item.num)}
+                  className={`flex w-full items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-xs transition ${
+                    isCurrent
+                      ? "border-[#2F4F46] bg-[#EEF3F1] font-semibold text-[#1C2321]"
+                      : isComplete
+                        ? "border-[#DCE5E1] bg-white font-medium text-[#2F4F46] hover:bg-[#FAF9F6]"
+                        : "border-[#ECECE7] bg-[#FAF9F6] text-[#9CA3AF]"
+                  }`}
+                >
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+                      isCurrent
+                        ? "bg-[#2F4F46] text-white"
+                        : isComplete
+                          ? "bg-[#DCE5E1] text-[#2F4F46]"
+                          : "bg-[#E5E4DF] text-[#6B7280]"
+                    }`}
+                  >
+                    {isComplete ? <Check className="h-3 w-3" /> : item.num}
+                  </span>
+                  <span className="truncate">{item.short}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#ECECE7]">
           <div
             className="h-full rounded-full transition-all duration-300"
             style={{ width: `${step * 25}%`, backgroundColor: primaryColor }}
@@ -259,158 +460,342 @@ export function QuoteRequestForm({
         </div>
       )}
 
-      {/* STEP 1: Project Type */}
+      {/* STEP 1: Project Information */}
       {step === 1 && (
-        <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#1C2321]">
-            What space are you planning to remodel?
-          </h3>
-          <p className="mt-1 text-sm text-[#5C6662]">
-            Takes 30 seconds. We&apos;ll reach out in minutes to set up your free in-home design visit.
-          </p>
-          <div className="mt-5 grid gap-3">
-            {PROJECT_OPTIONS.map((opt) => {
-              const selected = projectType === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  data-project-option={opt.value}
-                  onClick={() => handleSelectProject(opt.value)}
-                  className={`flex items-center justify-between rounded-lg border px-4 py-3.5 text-left transition ${
-                    selected
-                      ? "border-[#2F4F46] bg-[#EEF3F1] ring-1 ring-[#2F4F46]"
-                      : "border-[#D4D4CE] bg-white hover:border-[#2F4F46] hover:bg-[#FAF9F6]"
-                  }`}
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-[#1C2321]">{opt.label}</p>
-                    <p className="mt-0.5 text-xs text-[#5C6662]">{opt.hint}</p>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-[#2F4F46]" />
-                </button>
-              );
-            })}
+        <div className="space-y-6 transition-opacity duration-200">
+          <div>
+            <h3 className="text-lg font-semibold tracking-tight text-[#1C2321] sm:text-xl">
+              What type of project are you planning? <span className="text-red-600">*</span>
+            </h3>
+            <p className="mt-1 text-sm text-[#5C6662]">
+              Select the space you want to remodel so we match you with the right specialist.
+            </p>
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+              {PROJECT_OPTIONS.map((opt) => {
+                const selected = projectType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    data-project-option={opt.value}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setProjectType(opt.value);
+                      clearFieldError("projectType");
+                      setError(null);
+                    }}
+                    className={`flex min-h-[64px] items-start justify-between gap-2 rounded-lg border px-4 py-3 text-left transition ${
+                      selected
+                        ? "border-[#2F4F46] bg-[#EEF3F1] ring-1 ring-[#2F4F46]"
+                        : "border-[#D4D4CE] bg-white hover:border-[#2F4F46] hover:bg-[#FAF9F6]"
+                    }`}
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[#1C2321]">{opt.label}</p>
+                      <p className="mt-0.5 text-xs text-[#5C6662]">{opt.hint}</p>
+                    </div>
+                    <span
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                        selected
+                          ? "border-[#2F4F46] bg-[#2F4F46] text-white"
+                          : "border-[#D4D4CE] bg-white"
+                      }`}
+                    >
+                      {selected && <Check className="h-3 w-3" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {fieldErrors.projectType && (
+              <p className="mt-1.5 text-xs font-medium text-red-700">{fieldErrors.projectType}</p>
+            )}
           </div>
-        </div>
-      )}
 
-      {/* STEP 2: Timeline */}
-      {step === 2 && (
-        <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#1C2321]">
-            When are you hoping to start?
-          </h3>
-          <p className="mt-1 text-sm text-[#5C6662]">
-            Helps our designer prepare realistic schedules and material lead times.
-          </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {TIMELINE_OPTIONS.map((opt) => {
-              const selected = projectTimeline === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  data-timeline-option={opt.value}
-                  onClick={() => handleSelectTimeline(opt.value)}
-                  className={`flex flex-col justify-between rounded-lg border p-4 text-left transition ${
-                    selected
-                      ? "border-[#2F4F46] bg-[#EEF3F1] ring-1 ring-[#2F4F46]"
-                      : "border-[#D4D4CE] bg-white hover:border-[#2F4F46] hover:bg-[#FAF9F6]"
-                  }`}
-                >
-                  <span className="text-sm font-semibold text-[#1C2321]">{opt.label}</span>
-                  <span className="mt-1 text-xs text-[#5C6662]">{opt.hint}</span>
-                </button>
-              );
-            })}
+          <div>
+            <p className="text-sm font-semibold text-[#1C2321]">
+              What type of property do you own? <span className="text-red-600">*</span>
+            </p>
+            <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+              {PROPERTY_OPTIONS.map((opt) => {
+                const selected = propertyType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    data-property-option={opt.value}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setPropertyType(opt.value);
+                      clearFieldError("propertyType");
+                      setError(null);
+                    }}
+                    className={`min-h-[44px] rounded-lg border px-3 py-2.5 text-center text-sm font-medium transition ${
+                      selected
+                        ? "border-[#2F4F46] bg-[#EEF3F1] font-semibold text-[#1C2321] ring-1 ring-[#2F4F46]"
+                        : "border-[#D4D4CE] bg-white text-[#374151] hover:border-[#2F4F46] hover:bg-[#FAF9F6]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            {fieldErrors.propertyType && (
+              <p className="mt-1.5 text-xs font-medium text-red-700">{fieldErrors.propertyType}</p>
+            )}
           </div>
-          <div className="mt-5">
-            <button
-              type="button"
-              onClick={() => setStep(1)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C6662] hover:text-[#1C2321]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back
-            </button>
-          </div>
-        </div>
-      )}
 
-      {/* STEP 3: ZIP Code */}
-      {step === 3 && (
-        <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#1C2321]">
-            What is your project ZIP code?
-          </h3>
-          <p className="mt-1 text-sm text-[#5C6662]">
-            Confirming your home is inside our local in-home design service area.
-          </p>
-          <div className="mt-5">
-            <label htmlFor="zipCode" className="block text-sm font-medium text-[#1C2321]">
-              5-Digit ZIP Code <span className="text-red-600">*</span>
-            </label>
-            <input
-              id="zipCode"
-              name="zipCode"
-              type="text"
-              inputMode="numeric"
-              autoComplete="postal-code"
-              placeholder="e.g. 78704"
-              maxLength={10}
-              value={zipCode}
-              onChange={(e) => setZipCode(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleZipNext();
-                }
-              }}
-              className="mt-1.5 w-full rounded-md border border-[#D4D4CE] bg-white px-4 py-3 text-base text-[#1C2321] placeholder:text-[#9CA3AF] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20"
-            />
-          </div>
-          <div className="mt-6 flex items-center justify-between gap-3">
+          <div className="flex justify-end pt-1">
             <button
               type="button"
-              onClick={() => setStep(2)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C6662] hover:text-[#1C2321]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back
-            </button>
-            <button
-              type="button"
-              onClick={handleZipNext}
-              className="inline-flex items-center gap-2 rounded-md px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-95"
+              onClick={handleStep1Next}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md px-6 py-2.5 text-sm font-semibold text-white transition hover:opacity-95 sm:w-auto"
               style={{ backgroundColor: primaryColor }}
             >
-              Continue
+              Continue to Project Details
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 4: Contact Details */}
-      {step === 4 && (
-        <div>
-          <h3 className="text-xl font-semibold tracking-tight text-[#1C2321]">
-            Where should we call or text to book your visit?
-          </h3>
-          <p className="mt-1 text-sm text-[#5C6662]">
-            Selected:{" "}
-            <strong className="text-[#1C2321]">
-              {PROJECT_OPTIONS.find((o) => o.value === projectType)?.label || "Remodel"}
-            </strong>{" "}
-            ·{" "}
-            <strong className="text-[#1C2321]">
-              {TIMELINE_OPTIONS.find((o) => o.value === projectTimeline)?.label || "Flexible"}
-            </strong>{" "}
-            · ZIP <strong className="text-[#1C2321]">{zipCode}</strong>
-          </p>
+      {/* STEP 2: Project Details (Budget + Timeline) */}
+      {step === 2 && (
+        <div className="space-y-6 transition-opacity duration-200">
+          <div>
+            <h3 className="text-lg font-semibold tracking-tight text-[#1C2321] sm:text-xl">
+              What is your estimated project budget? <span className="text-red-600">*</span>
+            </h3>
+            <p className="mt-1 text-sm text-[#5C6662]">
+              An approximate range helps us recommend realistic materials and scope options.
+            </p>
+            <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
+              {BUDGET_OPTIONS.map((opt) => {
+                const selected = budget === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    data-budget-option={opt.value}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setBudget(opt.value);
+                      clearFieldError("budget");
+                      setError(null);
+                    }}
+                    className={`flex min-h-[44px] items-center justify-between rounded-lg border px-4 py-2.5 text-left text-sm transition ${
+                      selected
+                        ? "border-[#2F4F46] bg-[#EEF3F1] font-semibold text-[#1C2321] ring-1 ring-[#2F4F46]"
+                        : "border-[#D4D4CE] bg-white font-medium text-[#374151] hover:border-[#2F4F46] hover:bg-[#FAF9F6]"
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {selected && <Check className="h-4 w-4 text-[#2F4F46]" />}
+                  </button>
+                );
+              })}
+            </div>
+            {fieldErrors.budget && (
+              <p className="mt-1.5 text-xs font-medium text-red-700">{fieldErrors.budget}</p>
+            )}
+          </div>
 
-          <div className="mt-5 space-y-4">
+          <div>
+            <p className="text-sm font-semibold text-[#1C2321]">
+              When would you like to start? <span className="text-red-600">*</span>
+            </p>
+            <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+              {TIMELINE_OPTIONS.map((opt) => {
+                const selected = projectTimeline === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    data-timeline-option={opt.value}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setProjectTimeline(opt.value);
+                      clearFieldError("projectTimeline");
+                      setError(null);
+                    }}
+                    className={`flex min-h-[56px] flex-col justify-center rounded-lg border px-4 py-2.5 text-left transition ${
+                      selected
+                        ? "border-[#2F4F46] bg-[#EEF3F1] ring-1 ring-[#2F4F46]"
+                        : "border-[#D4D4CE] bg-white hover:border-[#2F4F46] hover:bg-[#FAF9F6]"
+                    }`}
+                  >
+                    <span className="text-sm font-semibold text-[#1C2321]">{opt.label}</span>
+                    <span className="mt-0.5 text-xs text-[#5C6662]">{opt.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {fieldErrors.projectTimeline && (
+              <p className="mt-1.5 text-xs font-medium text-red-700">
+                {fieldErrors.projectTimeline}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col-reverse items-center justify-between gap-3 pt-1 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setStep(1);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-[#5C6662] hover:text-[#1C2321]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={handleStep2Next}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md px-6 py-2.5 text-sm font-semibold text-white transition hover:opacity-95 sm:w-auto"
+              style={{ backgroundColor: primaryColor }}
+            >
+              Continue to Location
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 3: Location (ZIP Code + Optional City) */}
+      {step === 3 && (
+        <div className="space-y-5 transition-opacity duration-200">
+          <div>
+            <h3 className="text-lg font-semibold tracking-tight text-[#1C2321] sm:text-xl">
+              Where is your project located?
+            </h3>
+            <p className="mt-1 text-sm text-[#5C6662]">
+              We confirm local availability and schedule an estimator in your neighborhood.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="zipCode" className="block text-sm font-medium text-[#1C2321]">
+                ZIP Code <span className="text-red-600">*</span>
+              </label>
+              <div className="relative mt-1.5">
+                <MapPin className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6B7280]" />
+                <input
+                  id="zipCode"
+                  name="zipCode"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  placeholder="e.g. 78704"
+                  maxLength={10}
+                  aria-invalid={Boolean(fieldErrors.zipCode)}
+                  value={zipCode}
+                  onChange={(e) => {
+                    setZipCode(e.target.value);
+                    clearFieldError("zipCode");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleStep3Next();
+                    }
+                  }}
+                  className={`min-h-[46px] w-full rounded-md border bg-white py-2.5 pl-9 pr-3.5 text-base text-[#1C2321] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 sm:text-sm ${
+                    fieldErrors.zipCode
+                      ? "border-red-400 focus:border-red-500 focus:ring-red-200"
+                      : "border-[#D4D4CE] focus:border-[#2F4F46] focus:ring-[#2F4F46]/20"
+                  }`}
+                />
+              </div>
+              {fieldErrors.zipCode && (
+                <p className="mt-1.5 text-xs font-medium text-red-700">{fieldErrors.zipCode}</p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="city" className="block text-sm font-medium text-[#1C2321]">
+                City <span className="font-normal text-[#6B7280]">(Optional)</span>
+              </label>
+              <input
+                id="city"
+                name="city"
+                type="text"
+                autoComplete="address-level2"
+                placeholder="e.g. Austin"
+                maxLength={80}
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleStep3Next();
+                  }
+                }}
+                className="mt-1.5 min-h-[46px] w-full rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2.5 text-base text-[#1C2321] placeholder:text-[#9CA3AF] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20 sm:text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col-reverse items-center justify-between gap-3 pt-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setStep(2);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-[#5C6662] hover:text-[#1C2321]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={handleStep3Next}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md px-6 py-2.5 text-sm font-semibold text-white transition hover:opacity-95 sm:w-auto"
+              style={{ backgroundColor: primaryColor }}
+            >
+              Continue to Contact Info
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 4: Contact Information */}
+      {step === 4 && (
+        <div className="space-y-5 transition-opacity duration-200">
+          <div>
+            <h3 className="text-lg font-semibold tracking-tight text-[#1C2321] sm:text-xl">
+              Where should we send your project estimate?
+            </h3>
+            <p className="mt-1 text-sm text-[#5C6662]">
+              No spam or obligation — your details go directly to our remodeling team.
+            </p>
+
+            {/* Concise selection summary pill bar */}
+            <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
+              <span className="rounded-md border border-[#DCE5E1] bg-[#EEF3F1] px-2.5 py-1 font-medium text-[#2F4F46]">
+                {projectLabel} ({propertyLabel})
+              </span>
+              {budget && (
+                <span className="rounded-md border border-[#E5E4DF] bg-[#FAF9F6] px-2.5 py-1 text-[#374151]">
+                  Budget: {budget}
+                </span>
+              )}
+              {timelineLabel && (
+                <span className="rounded-md border border-[#E5E4DF] bg-[#FAF9F6] px-2.5 py-1 text-[#374151]">
+                  {timelineLabel}
+                </span>
+              )}
+              <span className="rounded-md border border-[#E5E4DF] bg-[#FAF9F6] px-2.5 py-1 text-[#374151]">
+                {city.trim() ? `${city.trim()}, ${zipCode}` : `ZIP ${zipCode}`}
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-4">
             <div>
               <label htmlFor="fullName" className="block text-sm font-medium text-[#1C2321]">
                 Full Name <span className="text-red-600">*</span>
@@ -422,30 +807,24 @@ export function QuoteRequestForm({
                 required
                 autoComplete="name"
                 placeholder="Jordan Miller"
+                aria-invalid={Boolean(fieldErrors.fullName)}
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="mt-1.5 w-full rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2.5 text-sm text-[#1C2321] placeholder:text-[#9CA3AF] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20"
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  clearFieldError("fullName");
+                }}
+                className={`mt-1.5 min-h-[46px] w-full rounded-md border bg-white px-3.5 py-2.5 text-base text-[#1C2321] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 sm:text-sm ${
+                  fieldErrors.fullName
+                    ? "border-red-400 focus:border-red-500 focus:ring-red-200"
+                    : "border-[#D4D4CE] focus:border-[#2F4F46] focus:ring-[#2F4F46]/20"
+                }`}
               />
+              {fieldErrors.fullName && (
+                <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.fullName}</p>
+              )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="phone" className="block text-sm font-medium text-[#1C2321]">
-                  Mobile Phone <span className="text-red-600">*</span>
-                </label>
-                <input
-                  id="phone"
-                  name="phone"
-                  type="tel"
-                  required
-                  autoComplete="tel"
-                  placeholder="(512) 555-0148"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="mt-1.5 w-full rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2.5 text-sm text-[#1C2321] placeholder:text-[#9CA3AF] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20"
-                />
-              </div>
-
               <div>
                 <label htmlFor="email" className="block text-sm font-medium text-[#1C2321]">
                   Email Address <span className="text-red-600">*</span>
@@ -457,10 +836,49 @@ export function QuoteRequestForm({
                   required
                   autoComplete="email"
                   placeholder="jordan@example.com"
+                  aria-invalid={Boolean(fieldErrors.email)}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1.5 w-full rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2.5 text-sm text-[#1C2321] placeholder:text-[#9CA3AF] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20"
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError("email");
+                  }}
+                  className={`mt-1.5 min-h-[46px] w-full rounded-md border bg-white px-3.5 py-2.5 text-base text-[#1C2321] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 sm:text-sm ${
+                    fieldErrors.email
+                      ? "border-red-400 focus:border-red-500 focus:ring-red-200"
+                      : "border-[#D4D4CE] focus:border-[#2F4F46] focus:ring-[#2F4F46]/20"
+                  }`}
                 />
+                {fieldErrors.email && (
+                  <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.email}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="phone" className="block text-sm font-medium text-[#1C2321]">
+                  Phone Number <span className="text-red-600">*</span>
+                </label>
+                <input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  required
+                  autoComplete="tel"
+                  placeholder="(512) 555-0148"
+                  aria-invalid={Boolean(fieldErrors.phone)}
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    clearFieldError("phone");
+                  }}
+                  className={`mt-1.5 min-h-[46px] w-full rounded-md border bg-white px-3.5 py-2.5 text-base text-[#1C2321] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 sm:text-sm ${
+                    fieldErrors.phone
+                      ? "border-red-400 focus:border-red-500 focus:ring-red-200"
+                      : "border-[#D4D4CE] focus:border-[#2F4F46] focus:ring-[#2F4F46]/20"
+                  }`}
+                />
+                {fieldErrors.phone && (
+                  <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.phone}</p>
+                )}
               </div>
             </div>
 
@@ -469,17 +887,17 @@ export function QuoteRequestForm({
                 htmlFor="projectDescription"
                 className="block text-sm font-medium text-[#1C2321]"
               >
-                Anything helpful for your designer?{" "}
+                Additional project details{" "}
                 <span className="font-normal text-[#6B7280]">(Optional)</span>
               </label>
               <textarea
                 id="projectDescription"
                 name="projectDescription"
-                rows={2}
-                placeholder="e.g. Updating cabinets, adding a kitchen island, or converting a tub to a walk-in shower..."
+                rows={3}
+                placeholder="Tell us about cabinetry, layout changes, shower upgrades, or must-have finishes..."
                 value={projectDescription}
                 onChange={(e) => setProjectDescription(e.target.value)}
-                className="mt-1.5 w-full rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2.5 text-sm text-[#1C2321] placeholder:text-[#9CA3AF] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20"
+                className="mt-1.5 w-full rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2.5 text-base text-[#1C2321] placeholder:text-[#9CA3AF] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20 sm:text-sm"
               />
             </div>
 
@@ -491,31 +909,39 @@ export function QuoteRequestForm({
                 className="mt-0.5 h-4 w-4 rounded border-[#D4D4CE] text-[#2F4F46]"
               />
               <span>
-                I agree to be contacted by phone, text, or email about my free in-home design visit
-                and project estimate. You can opt out at any time.
+                I agree to be contacted by phone, text, or email regarding my remodeling request
+                and consultation. You can opt out at any time.
               </span>
             </label>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col-reverse items-center justify-between gap-3 pt-2 sm:flex-row">
             <button
               type="button"
-              onClick={() => setStep(3)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C6662] hover:text-[#1C2321]"
+              onClick={() => {
+                setError(null);
+                setStep(3);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-[#5C6662] hover:text-[#1C2321]"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-4 w-4" />
               Back
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-md px-6 py-3 text-sm font-semibold text-white transition hover:opacity-95 disabled:opacity-60"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md px-6 py-3 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               style={{ backgroundColor: primaryColor }}
             >
               <Check className="h-4 w-4" />
-              {submitting ? "Sending Request..." : "Book My Free In-Home Design Visit"}
+              {submitting ? "Submitting Request..." : "Request My Free Design Visit"}
             </button>
           </div>
+
+          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-[#6B7280] sm:justify-start">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#2F4F46]" />
+            Your information stays private and is never sold to third-party lead brokers.
+          </p>
         </div>
       )}
     </form>

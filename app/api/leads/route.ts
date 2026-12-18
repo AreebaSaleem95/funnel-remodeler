@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/session";
+import { resolveConsultationBookingUrl } from "@/lib/booking-url";
 import { classifyDatabaseError, prisma } from "@/lib/db";
 import { createQuoteLead } from "@/lib/leads";
 import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
         leadId: result.lead.id,
         fullName: result.lead.fullName,
         projectType: result.lead.projectType,
-        bookingUrl: tenant.bookingUrl,
+        bookingUrl: resolveConsultationBookingUrl(tenant.bookingUrl),
         duplicate: result.duplicate,
         scheduledFollowUpsCount: result.scheduledFollowUps.length,
         customerEmailStatus: result.customerEmail?.success ? "sent" : result.duplicate ? "existing" : "logged_retry",

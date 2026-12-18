@@ -1,9 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ClipboardList, Compass, Hammer, ShieldCheck } from "lucide-react";
+import { Calendar, Check, ClipboardList, Compass, ExternalLink, Hammer, ShieldCheck } from "lucide-react";
+import { ConsultationBookingSection } from "@/components/booking/ConsultationBookingSection";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { QuoteRequestForm } from "@/components/quote-form/QuoteRequestForm";
+import { DEFAULT_CAL_BOOKING_URL, resolveConsultationBookingUrl } from "@/lib/booking-url";
 import { resolveTenantBySlugSafe, toPublicTenantConfig } from "@/lib/tenant/resolver";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +61,7 @@ const DEMO_TESTIMONIALS = [
 const FAQS = [
   {
     q: "How soon do I hear back after requesting a quote?",
-    a: "Immediately. You receive an automated email confirmation within a minute of submitting your project details, along with a direct calendar link to book your 20-minute design consultation.",
+    a: "Right away. Our project coordinator reviews your request immediately and contacts you shortly, or you can pick a convenient consultation slot yourself on our Cal.com calendar.",
   },
   {
     q: "Do you handle permits, plumbing, and electrical trades?",
@@ -86,11 +88,12 @@ export default async function HomePage() {
         logo: null,
         primaryColor: "#2F4F46",
         accentColor: "#1F2937",
-        bookingUrl: "https://cal.com/oakline-kitchen-bath/design-consultation",
+        bookingUrl: DEFAULT_CAL_BOOKING_URL,
         phone: "(512) 555-0194",
         serviceArea: "Greater Austin & Central Texas",
         isDemo: false,
       };
+  const calBookingUrl = resolveConsultationBookingUrl(tenant.bookingUrl);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -110,33 +113,38 @@ export default async function HomePage() {
               <p className="mt-5 max-w-xl text-base leading-relaxed text-[#4B5563]">
                 {tenant.name} pairs thoughtful residential design with transparent, fixed-scope construction for homeowners planning kitchen and bathroom renovations.
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-4">
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
                 <a
                   href="#quote-form"
-                  className="rounded-md px-6 py-3.5 text-sm font-semibold text-white transition hover:opacity-95"
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-md px-6 py-3.5 text-sm font-semibold text-white transition hover:opacity-95"
                   style={{ backgroundColor: tenant.primaryColor }}
                 >
-                  Book Your Free In-Home Design Visit
+                  Request Your Free Quote
                 </a>
                 <a
-                  href="#gallery"
-                  className="rounded-md border border-[#D4D4CE] bg-white px-6 py-3.5 text-sm font-semibold text-[#1C2321] transition hover:bg-[#FAF9F6]"
+                  href={calBookingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-cal-booking-cta="v1-hero"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border border-[#2F4F46] bg-white px-5 py-3.5 text-sm font-semibold text-[#2F4F46] transition hover:bg-[#EEF3F1]"
                 >
-                  View Recent Projects
+                  <Calendar className="h-4 w-4" aria-hidden="true" />
+                  Book a Free Consultation
+                  <ExternalLink className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
                 </a>
               </div>
               <dl className="mt-10 grid grid-cols-3 gap-6 border-t border-[#E5E4DF] pt-6">
                 <div>
-                  <dt className="text-xs uppercase tracking-wider text-[#6B7280]">Response</dt>
-                  <dd className="mt-1 text-base font-semibold text-[#1C2321]">Under 60 sec</dd>
+                  <dt className="text-xs uppercase tracking-wider text-[#6B7280]">Credentials</dt>
+                  <dd className="mt-1 text-base font-semibold text-[#1C2321]">Licensed &amp; Insured</dd>
                 </div>
                 <div>
                   <dt className="text-xs uppercase tracking-wider text-[#6B7280]">Proposals</dt>
                   <dd className="mt-1 text-base font-semibold text-[#1C2321]">Itemized Scope</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-wider text-[#6B7280]">Scheduling</dt>
-                  <dd className="mt-1 text-base font-semibold text-[#1C2321]">Direct Booking</dd>
+                  <dt className="text-xs uppercase tracking-wider text-[#6B7280]">Consultation</dt>
+                  <dd className="mt-1 text-base font-semibold text-[#1C2321]">Free &amp; No-Obligation</dd>
                 </div>
               </dl>
             </div>
@@ -380,8 +388,35 @@ export default async function HomePage() {
                 </li>
               ))}
             </ol>
+
+            <div className="mt-10 flex flex-wrap items-center gap-4">
+              <a
+                href="#quote-form"
+                className="inline-flex min-h-[44px] items-center rounded-md bg-white px-5 py-2.5 text-sm font-semibold text-[#1C2321] transition hover:bg-[#FAF9F6]"
+              >
+                Start Your 4-Step Project Quote
+              </a>
+              <a
+                href={calBookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-[#5B756D] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#242E2B]"
+              >
+                <Calendar className="h-4 w-4 text-[#9BC1B5]" aria-hidden="true" />
+                Book a Free Consultation
+              </a>
+            </div>
           </div>
         </section>
+
+        {/* Consultation Booking Section (Cal.com) */}
+        <ConsultationBookingSection
+          bookingUrl={calBookingUrl}
+          primaryColor={tenant.primaryColor}
+          tenantName={tenant.name}
+          phone={tenant.phone}
+          variant="v1"
+        />
 
         {/* Fictional Demo Testimonials */}
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">

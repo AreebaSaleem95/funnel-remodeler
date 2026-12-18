@@ -52,7 +52,7 @@ export function getAppConfig(): AppConfig {
     ownerNotificationEmail:
       process.env.OWNER_NOTIFICATION_EMAIL || "owner@oaklinekitchenbath.example.com",
     bookingUrl:
-      process.env.BOOKING_URL || "https://cal.com/oakline-kitchen-bath/design-consultation",
+      process.env.BOOKING_URL || "https://cal.com/areeba-saleem-wmw8nywe",
     bookingWebhookSecret: (process.env.BOOKING_WEBHOOK_SECRET || "").trim(),
     cronSecret: (process.env.CRON_SECRET || "").trim(),
     sessionSecret: (process.env.SESSION_SECRET || "").trim() || DEFAULT_DEV_SESSION_SECRET,

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { EditorialLandingV2 } from "@/components/v2/EditorialLandingV2";
+import { DEFAULT_CAL_BOOKING_URL } from "@/lib/booking-url";
 import { resolveTenantBySlugSafe, toPublicTenantConfig } from "@/lib/tenant/resolver";
 import "./v2.css";
 
@@ -22,7 +23,7 @@ export default async function Version2HomePage() {
         logo: null,
         primaryColor: "#2F4F46",
         accentColor: "#1F2937",
-        bookingUrl: "https://cal.com/oakline-kitchen-bath/design-consultation",
+        bookingUrl: DEFAULT_CAL_BOOKING_URL,
         phone: "(512) 555-0194",
         serviceArea: "Austin, TX",
         isDemo: false,

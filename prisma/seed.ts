@@ -44,7 +44,7 @@ async function main() {
       accentColor: "#1F2937",
       ownerEmail: process.env.OWNER_NOTIFICATION_EMAIL || "owner@oaklinekitchenbath.example.com",
       bookingUrl:
-        process.env.BOOKING_URL || "https://cal.com/oakline-kitchen-bath/design-consultation",
+        process.env.BOOKING_URL || "https://cal.com/areeba-saleem-wmw8nywe",
       senderEmail:
         process.env.EMAIL_FROM || "Oakline Kitchen & Bath <quotes@oaklinekitchenbath.example.com>",
       phone: "(512) 555-0194",
@@ -67,7 +67,7 @@ async function main() {
       accentColor: "#1F2937",
       ownerEmail: process.env.OWNER_NOTIFICATION_EMAIL || "owner@oaklinekitchenbath.example.com",
       bookingUrl:
-        process.env.BOOKING_URL || "https://cal.com/oakline-kitchen-bath/design-consultation",
+        process.env.BOOKING_URL || "https://cal.com/areeba-saleem-wmw8nywe",
       senderEmail:
         process.env.EMAIL_FROM || "Oakline Kitchen & Bath <quotes@oaklinekitchenbath.example.com>",
       phone: "(512) 555-0194",

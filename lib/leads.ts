@@ -48,12 +48,17 @@ export async function createQuoteLead(params: {
   const now = params.now ?? new Date();
   const { tenant, input } = params;
   const normalizedPhone = normalizeUsPhone(input.phone) ?? input.phone;
-  const effectivePropertyType = input.propertyType || "single_family";
+  const effectivePropertyType = input.propertyType || "house";
   const effectiveBudget = input.budget || "Not specified";
+  const cleanCity = (input.city || "").trim();
+  const locationLabel = cleanCity ? `${cleanCity}, ${input.zipCode}` : input.zipCode;
+  const trimmedDesc = (input.projectDescription || "").trim();
   const effectiveDescription =
-    input.projectDescription && input.projectDescription.trim().length > 0
-      ? input.projectDescription.trim()
-      : `${PROJECT_TYPE_LABELS[input.projectType]} free in-home design visit request (Timeline: ${TIMELINE_LABELS[input.projectTimeline]}, ZIP: ${input.zipCode}).`;
+    trimmedDesc.length > 0
+      ? cleanCity && !trimmedDesc.toLowerCase().includes(cleanCity.toLowerCase())
+        ? `${trimmedDesc} (City: ${cleanCity})`
+        : trimmedDesc
+      : `${PROJECT_TYPE_LABELS[input.projectType]} consultation request (Timeline: ${TIMELINE_LABELS[input.projectTimeline]}, Location: ${locationLabel}).`;
 
   // Duplicate submission protection: same tenant + email + projectType within 10 minutes
   const recentCutoff = new Date(now.getTime() - DUPLICATE_WINDOW_MS);
@@ -137,6 +142,7 @@ export async function createQuoteLead(params: {
         description: `New ${createdLead.projectType} quote request submitted by ${createdLead.fullName} (${createdLead.budget}). ${followUpNote}`,
         metadataJson: JSON.stringify({
           zipCode: createdLead.zipCode,
+          city: cleanCity || undefined,
           budget: createdLead.budget,
           utmSource: createdLead.utmSource,
           emailConsent: hasMarketingConsent,

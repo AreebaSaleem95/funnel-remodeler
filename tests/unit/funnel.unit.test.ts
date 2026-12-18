@@ -16,6 +16,11 @@ import fs from "fs";
 import path from "path";
 import type { PrismaClient } from "@prisma/client";
 import { verifyWebhookSignature } from "@/lib/booking";
+import {
+  buildCalBookingUrl,
+  DEFAULT_CAL_BOOKING_URL,
+  resolveConsultationBookingUrl,
+} from "@/lib/booking-url";
 import { classifyDatabaseError } from "@/lib/db";
 import { resolveTenantBySlugSafe } from "@/lib/tenant/resolver";
 import { canSendLiveEmails, isValidProductionSecret, validateProductionEnv } from "@/lib/config";
@@ -77,14 +82,43 @@ describe("Quote Request Validation & Normalization", () => {
       email: "jordan@example.com",
       phone: "512-555-0199",
       zipCode: "78704",
-      projectType: "both",
-      projectTimeline: "immediately",
+      projectType: "full_home",
+      projectTimeline: "within_1_month",
+      budget: "Not sure yet",
+      city: "Austin",
     });
     expect(shortValid.success).toBe(true);
     if (shortValid.success) {
-      expect(shortValid.data.propertyType).toBe("single_family");
-      expect(shortValid.data.budget).toBe("Not specified");
+      expect(shortValid.data.propertyType).toBe("house");
+      expect(shortValid.data.budget).toBe("Not sure yet");
+      expect(shortValid.data.city).toBe("Austin");
     }
+  });
+
+  it("resolves Cal.com consultation URL safely and appends only name/email prefill", () => {
+    expect(resolveConsultationBookingUrl(null)).toBe(DEFAULT_CAL_BOOKING_URL);
+    expect(
+      resolveConsultationBookingUrl("https://cal.com/oakline-kitchen-bath/design-consultation"),
+    ).toBe(DEFAULT_CAL_BOOKING_URL);
+    expect(resolveConsultationBookingUrl("javascript:alert(1)")).toBe(DEFAULT_CAL_BOOKING_URL);
+    expect(resolveConsultationBookingUrl("https://cal.com/custom-client/call")).toBe(
+      "https://cal.com/custom-client/call",
+    );
+
+    const prefilled = buildCalBookingUrl(DEFAULT_CAL_BOOKING_URL, {
+      name: "Taylor Anderson",
+      email: "Taylor@Example.com",
+    });
+    const parsed = new URL(prefilled);
+    expect(parsed.origin + parsed.pathname).toBe(DEFAULT_CAL_BOOKING_URL);
+    expect(parsed.searchParams.get("name")).toBe("Taylor Anderson");
+    expect(parsed.searchParams.get("email")).toBe("taylor@example.com");
+
+    const invalidEmailPrefill = buildCalBookingUrl(DEFAULT_CAL_BOOKING_URL, {
+      name: "Taylor",
+      email: "not-an-email",
+    });
+    expect(new URL(invalidEmailPrefill).searchParams.get("email")).toBeNull();
   });
 
   it("normalizes 10-digit and +1 US phone numbers", () => {
