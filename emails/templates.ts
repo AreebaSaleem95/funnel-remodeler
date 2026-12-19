@@ -96,10 +96,15 @@ function formatLabel(map: Record<string, string>, key: string): string {
 }
 
 function buildBookingUrl(baseUrl: string, lead: LeadEmailContext): string {
-  return buildCalBookingUrl(baseUrl, {
-    name: lead.fullName,
-    email: lead.email,
-  });
+  return buildCalBookingUrl(
+    baseUrl,
+    {
+      name: lead.fullName,
+      email: lead.email,
+      leadId: lead.id,
+    },
+    { absolute: true },
+  );
 }
 
 function wrapEmailLayout(params: {

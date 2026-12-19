@@ -30,7 +30,7 @@ export async function updateLeadBookingStatus(params: {
   tenantId: string;
   leadId: string;
   bookingStatus: "not_booked" | "booked" | "cancelled";
-  provider: "cal_com" | "manual_admin";
+  provider: "cal_com" | "manual_admin" | "oakline_calendar";
   externalBookingId?: string | null;
   visitScheduledAt?: Date | null;
   notes?: string | null;

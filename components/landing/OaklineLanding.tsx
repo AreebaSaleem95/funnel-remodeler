@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QuoteModal } from "@/components/quote-form/QuoteModal";
-import { resolveConsultationBookingUrl } from "@/lib/booking-url";
+import { isExternalBookingUrl, resolveConsultationBookingUrl } from "@/lib/booking-url";
 import {
   COUNTERTOPS,
   DEFAULT_DESIGN,
@@ -232,6 +232,7 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
     () => resolveConsultationBookingUrl(tenant.bookingUrl),
     [tenant.bookingUrl],
   );
+  const externalBooking = isExternalBookingUrl(calBookingUrl);
   const telHref = useMemo(() => formatTelHref(tenant.phone), [tenant.phone]);
   const serviceAreaLabel = tenant.serviceArea || "Austin, TX";
 
@@ -711,15 +712,25 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
             {tenant.phone}
           </a>
 
-          <a
-            href={calBookingUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-cal-booking-cta="header"
-            className="hidden text-sm font-medium underline-offset-4 hover:underline md:inline"
-          >
-            Book visit
-          </a>
+          {externalBooking ? (
+            <a
+              href={calBookingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-cal-booking-cta="header"
+              className="hidden text-sm font-medium underline-offset-4 hover:underline md:inline"
+            >
+              Book visit
+            </a>
+          ) : (
+            <Link
+              href={calBookingUrl}
+              data-cal-booking-cta="header"
+              className="hidden text-sm font-medium underline-offset-4 hover:underline md:inline"
+            >
+              Book visit
+            </Link>
+          )}
 
           <button
             type="button"
@@ -1873,15 +1884,25 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
                 >
                   Get a quote
                 </button>
-                <a
-                  href={calBookingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-cal-booking-cta="landing-section"
-                  className="btn btn-outline-light"
-                >
-                  Book a Free Consultation
-                </a>
+                {externalBooking ? (
+                  <a
+                    href={calBookingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-cal-booking-cta="landing-section"
+                    className="btn btn-outline-light"
+                  >
+                    Book a Free Consultation
+                  </a>
+                ) : (
+                  <Link
+                    href={calBookingUrl}
+                    data-cal-booking-cta="landing-section"
+                    className="btn btn-outline-light"
+                  >
+                    Book a Free Consultation
+                  </Link>
+                )}
                 <a href={telHref} className="btn btn-ghost-light">
                   Call {tenant.phone}
                 </a>
@@ -2027,15 +2048,25 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
             >
               Get a quote
             </button>
-            <a
-              href={calBookingUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => menuDialogRef.current?.close()}
-              className="btn btn-outline w-full"
-            >
-              Book a Free Consultation
-            </a>
+            {externalBooking ? (
+              <a
+                href={calBookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => menuDialogRef.current?.close()}
+                className="btn btn-outline w-full"
+              >
+                Book a Free Consultation
+              </a>
+            ) : (
+              <Link
+                href={calBookingUrl}
+                onClick={() => menuDialogRef.current?.close()}
+                className="btn btn-outline w-full"
+              >
+                Book a Free Consultation
+              </Link>
+            )}
             <a
               href={telHref}
               onClick={() => menuDialogRef.current?.close()}

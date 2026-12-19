@@ -105,10 +105,13 @@ describe("Quote Request Validation & Normalization", () => {
     }
   });
 
-  it("resolves Cal.com consultation URL safely and appends only name/email prefill", () => {
+  it("resolves consultation booking URL safely to /book by default and preserves custom HTTPS URLs", () => {
     expect(resolveConsultationBookingUrl(null)).toBe(DEFAULT_CAL_BOOKING_URL);
     expect(
       resolveConsultationBookingUrl("https://cal.com/oakline-kitchen-bath/design-consultation"),
+    ).toBe(DEFAULT_CAL_BOOKING_URL);
+    expect(
+      resolveConsultationBookingUrl("https://cal.com/areeba-saleem-wmw8nywe"),
     ).toBe(DEFAULT_CAL_BOOKING_URL);
     expect(resolveConsultationBookingUrl("javascript:alert(1)")).toBe(DEFAULT_CAL_BOOKING_URL);
     expect(resolveConsultationBookingUrl("https://cal.com/custom-client/call")).toBe(
@@ -118,17 +121,26 @@ describe("Quote Request Validation & Normalization", () => {
     const prefilled = buildCalBookingUrl(DEFAULT_CAL_BOOKING_URL, {
       name: "Taylor Anderson",
       email: "Taylor@Example.com",
+      leadId: "lead_123",
     });
-    const parsed = new URL(prefilled);
-    expect(parsed.origin + parsed.pathname).toBe(DEFAULT_CAL_BOOKING_URL);
+    const parsed = new URL(prefilled, "https://oakline.local");
+    expect(parsed.pathname).toBe("/book");
     expect(parsed.searchParams.get("name")).toBe("Taylor Anderson");
     expect(parsed.searchParams.get("email")).toBe("taylor@example.com");
+    expect(parsed.searchParams.get("leadId")).toBe("lead_123");
+
+    const absoluteEmailUrl = buildCalBookingUrl(
+      DEFAULT_CAL_BOOKING_URL,
+      { name: "Taylor", email: "taylor@example.com" },
+      { absolute: true },
+    );
+    expect(absoluteEmailUrl).toMatch(/^https?:\/\/.+\/book\?/);
 
     const invalidEmailPrefill = buildCalBookingUrl(DEFAULT_CAL_BOOKING_URL, {
       name: "Taylor",
       email: "not-an-email",
     });
-    expect(new URL(invalidEmailPrefill).searchParams.get("email")).toBeNull();
+    expect(new URL(invalidEmailPrefill, "https://oakline.local").searchParams.get("email")).toBeNull();
   });
 
   it("normalizes 10-digit and +1 US phone numbers", () => {
@@ -168,11 +180,11 @@ describe("Email Template Rendering & Escaping", () => {
     adminLeadUrl: "http://localhost:3000/admin/leads/lead_test_123",
   };
 
-  it("renders Homeowner Welcome email with exact subject, Cal.com prefill button, and HTML escaping", () => {
+  it("renders Homeowner Welcome email with exact subject, booking calendar prefill button, and HTML escaping", () => {
     const rendered = renderCustomerConfirmationEmail(brand, lead);
     expect(rendered.subject).toBe("Your free design visit request – Oakline Kitchen & Bath");
     expect(rendered.html).toContain("Pick a time for your visit");
-    expect(rendered.html).toContain("https://cal.com/areeba-saleem-wmw8nywe");
+    expect(rendered.html).toContain("/book?");
     expect(rendered.html).toContain("Bennett, CO 80102");
     expect(rendered.html).toContain("Hi Claire");
     expect(rendered.html).not.toContain("<script>");
@@ -207,7 +219,7 @@ describe("Email Template Rendering & Escaping", () => {
     expect(d7.subject).toBe("Still Considering Your Remodeling Project?");
 
     for (const email of [d1, d3, d7]) {
-      expect(email.html).toContain("https://cal.com/areeba-saleem-wmw8nywe");
+      expect(email.html).toContain("/book?");
       expect(email.html).toContain("/api/unsubscribe?token=abc123");
     }
   });

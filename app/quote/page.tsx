@@ -1,8 +1,13 @@
+import Link from "next/link";
 import { Calendar, ExternalLink } from "lucide-react";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { QuoteRequestForm } from "@/components/quote-form/QuoteRequestForm";
-import { DEFAULT_CAL_BOOKING_URL, resolveConsultationBookingUrl } from "@/lib/booking-url";
+import {
+  DEFAULT_CAL_BOOKING_URL,
+  isExternalBookingUrl,
+  resolveConsultationBookingUrl,
+} from "@/lib/booking-url";
 import { resolveTenantBySlugSafe, toPublicTenantConfig } from "@/lib/tenant/resolver";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +44,7 @@ export default async function QuotePage() {
         isDemo: false,
       };
   const calBookingUrl = resolveConsultationBookingUrl(tenant.bookingUrl);
+  const externalBooking = isExternalBookingUrl(calBookingUrl);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -65,17 +71,28 @@ export default async function QuotePage() {
                 Prefer to speak with an estimator right away? Choose a convenient time from our
                 calendar.
               </p>
-              <a
-                href={calBookingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-cal-booking-cta="quote-sidebar"
-                className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#2F4F46] bg-white px-3.5 py-2 text-xs font-semibold text-[#2F4F46] transition hover:bg-[#FAF9F6]"
-              >
-                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                Book a Free Consultation
-                <ExternalLink className="h-3 w-3 opacity-80" aria-hidden="true" />
-              </a>
+              {externalBooking ? (
+                <a
+                  href={calBookingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-cal-booking-cta="quote-sidebar"
+                  className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#2F4F46] bg-white px-3.5 py-2 text-xs font-semibold text-[#2F4F46] transition hover:bg-[#FAF9F6]"
+                >
+                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                  Book a Free Consultation
+                  <ExternalLink className="h-3 w-3 opacity-80" aria-hidden="true" />
+                </a>
+              ) : (
+                <Link
+                  href={calBookingUrl}
+                  data-cal-booking-cta="quote-sidebar"
+                  className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#2F4F46] bg-white px-3.5 py-2 text-xs font-semibold text-[#2F4F46] transition hover:bg-[#FAF9F6]"
+                >
+                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                  Book a Free Consultation
+                </Link>
+              )}
             </div>
 
             <div className="mt-6 space-y-3">

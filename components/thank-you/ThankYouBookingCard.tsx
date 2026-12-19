@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Calendar, ExternalLink, PhoneCall } from "lucide-react";
-import { buildCalBookingUrl } from "@/lib/booking-url";
+import { buildCalBookingUrl, isExternalBookingUrl } from "@/lib/booking-url";
 
 interface ThankYouBookingCardProps {
   leadId?: string;
@@ -55,9 +55,11 @@ export function ThankYouBookingCard({
       buildCalBookingUrl(bookingUrl, {
         name: prefill.name,
         email: prefill.email,
+        leadId,
       }),
-    [bookingUrl, prefill.name, prefill.email],
+    [bookingUrl, prefill.name, prefill.email, leadId],
   );
+  const externalBooking = isExternalBookingUrl(calHref);
 
   return (
     <div className="mt-8 space-y-5">
@@ -101,20 +103,34 @@ export function ThankYouBookingCard({
           </div>
 
           <div className="mt-5">
-            <a
-              href={calHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-cal-booking-cta="thank-you"
-              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-95"
-              style={{ backgroundColor: primaryColor }}
-            >
-              <Calendar className="h-4 w-4" aria-hidden="true" />
-              Schedule Your Consultation
-              <ExternalLink className="h-3.5 w-3.5 opacity-90" aria-hidden="true" />
-            </a>
+            {externalBooking ? (
+              <a
+                href={calHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-cal-booking-cta="thank-you"
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-95"
+                style={{ backgroundColor: primaryColor }}
+              >
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+                Schedule Your Consultation
+                <ExternalLink className="h-3.5 w-3.5 opacity-90" aria-hidden="true" />
+              </a>
+            ) : (
+              <Link
+                href={calHref}
+                data-cal-booking-cta="thank-you"
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-95"
+                style={{ backgroundColor: primaryColor }}
+              >
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+                Schedule Your Consultation
+              </Link>
+            )}
             <p className="mt-2 text-xs text-[#5C6662]">
-              Opens Cal.com in a new tab · Confirmed once selected on Cal.com.
+              {externalBooking
+                ? "Opens booking calendar in a new tab · Confirmed once selected."
+                : "Pick your preferred date and time on our live calendar · Instant confirmation."}
             </p>
           </div>
         </div>

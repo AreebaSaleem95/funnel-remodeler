@@ -72,10 +72,15 @@ export async function sendHomeownerWhatsAppWelcome(params: {
     };
   }
 
-  const calLink = buildCalBookingUrl(params.bookingUrl, {
-    name: lead.fullName,
-    email: lead.email,
-  });
+  const calLink = buildCalBookingUrl(
+    params.bookingUrl,
+    {
+      name: lead.fullName,
+      email: lead.email,
+      leadId: lead.id,
+    },
+    { absolute: true },
+  );
   const firstName = extractFirstName(lead.fullName);
 
   const liveEnabled = process.env.WHATSAPP_LIVE_SENDING === "true";

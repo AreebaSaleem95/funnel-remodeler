@@ -16,7 +16,6 @@ function readLocalEnvVar(key: string): string {
 
 const ADMIN_EMAIL = readLocalEnvVar("SEED_ADMIN_EMAIL");
 const ADMIN_PASSWORD = readLocalEnvVar("SEED_ADMIN_PASSWORD");
-const CAL_BOOKING_URL = "https://cal.com/areeba-saleem-wmw8nywe";
 
 test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E (Unified V2)", () => {
   test("Root (/) unified V2: security headers, 3D designer, price guide, style modal, quote modal (Steps 1–7), thank-you & admin workflow", async ({
@@ -41,11 +40,9 @@ test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E (Unified V2)", 
     await expect(page.getByText(/assets\/js\/config\.js/i)).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Version 2/i })).toHaveCount(0);
 
-    // Verify Cal.com booking CTA in final section
+    // Verify booking CTA points to the live built-in /book calendar (no external 404)
     const calBtn = page.locator('[data-cal-booking-cta="landing-section"]');
-    await expect(calBtn).toHaveAttribute("href", CAL_BOOKING_URL);
-    await expect(calBtn).toHaveAttribute("target", "_blank");
-    await expect(calBtn).toHaveAttribute("rel", /noopener/);
+    await expect(calBtn).toHaveAttribute("href", "/book");
 
     // Verify Finish Library carousel switches finishes
     await expect(page.locator("[data-carousel-title]")).toHaveText("Natural oak");
@@ -159,9 +156,8 @@ test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E (Unified V2)", 
     ).toHaveCount(0);
 
     const thankYouCal = page.locator('[data-cal-booking-cta="thank-you"]');
-    await expect(thankYouCal).toHaveAttribute("target", "_blank");
     const calHref = await thankYouCal.getAttribute("href");
-    expect(calHref).toContain(CAL_BOOKING_URL);
+    expect(calHref).toContain("/book?");
     expect(calHref).toContain("name=Taylor+Anderson");
     expect(calHref).toContain(`email=${encodeURIComponent(testEmail)}`);
 
@@ -198,6 +194,54 @@ test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E (Unified V2)", 
     ).toBeVisible();
     await expect(page.getByText("24-Hour Reminder")).toBeVisible();
     await expect(page.getByText("2-Hour Reminder")).toBeVisible();
+  });
+
+  test("Interactive Booking Calendar (/book): renders month calendar, books slot, and prevents double-booking", async ({
+    page,
+  }) => {
+    const resp = await page.goto("/book");
+    expect(resp?.status()).toBe(200);
+    await expect(page.getByRole("heading", { name: /Schedule your design visit/i })).toBeVisible();
+
+    // Pick a date ~10 days ahead that is enabled in the calendar grid
+    const enabledDates = page.locator("[data-calendar-date]:not([disabled])");
+    const dateCount = await enabledDates.count();
+    expect(dateCount).toBeGreaterThan(5);
+    const chosenDateBtn = enabledDates.nth(Math.min(6, dateCount - 1));
+    const chosenDateKey = (await chosenDateBtn.getAttribute("data-calendar-date")) || "";
+    await chosenDateBtn.click();
+
+    // Wait for available time slots to load and select an open slot
+    const openSlot = page.locator("[data-booking-slot]:not([disabled])").first();
+    await expect(openSlot).toBeVisible({ timeout: 10000 });
+    const chosenSlotTime = (await openSlot.getAttribute("data-booking-slot")) || "";
+    await openSlot.click();
+
+    // Fill details including required Street address for the visit
+    const uniqueSuffix = Date.now();
+    await page.fill("#book-fullName", "Morgan Vance");
+    await page.fill("#book-phone", "(512) 555-0177");
+    await page.fill("#book-email", `morgan.vance.${uniqueSuffix}@example.com`);
+    await page.fill("#book-streetAddress", "1420 Barton Springs Rd, Austin, TX 78704");
+    await page.fill("#book-notes", "Please bring walnut and travertine samples.");
+
+    await page.locator("[data-confirm-booking-btn]").click();
+
+    // Verify confirmation view + Add to Calendar (.ics) button
+    await expect(page.locator("[data-booking-confirmed]")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/You're booked, Morgan/i)).toBeVisible();
+    await expect(page.getByText("1420 Barton Springs Rd, Austin, TX 78704")).toBeVisible();
+    await expect(page.locator("[data-download-ics]")).toBeVisible();
+
+    // Reload /book on the same date and verify that slot is now marked Booked (disabled)
+    await page.goto("/book");
+    const sameDateBtn = page.locator(`[data-calendar-date="${chosenDateKey}"]`);
+    if (await sameDateBtn.isVisible()) {
+      await sameDateBtn.click();
+      await expect(page.locator(`[data-booking-slot="${chosenSlotTime}"]`)).toBeDisabled({
+        timeout: 10000,
+      });
+    }
   });
 
   test("Legacy /v2 route cleanly redirects to unified root /", async ({ page }) => {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Calendar } from "lucide-react";
-import { resolveConsultationBookingUrl } from "@/lib/booking-url";
+import { isExternalBookingUrl, resolveConsultationBookingUrl } from "@/lib/booking-url";
 import type { PublicTenantConfig } from "@/lib/tenant/resolver";
 
 interface SiteHeaderProps {
@@ -9,6 +9,7 @@ interface SiteHeaderProps {
 
 export function SiteHeader({ tenant }: SiteHeaderProps) {
   const calUrl = resolveConsultationBookingUrl(tenant.bookingUrl);
+  const externalBooking = isExternalBookingUrl(calUrl);
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E5E4DF] bg-white/95 backdrop-blur">
@@ -56,16 +57,27 @@ export function SiteHeader({ tenant }: SiteHeaderProps) {
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <a
-            href={calUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-cal-booking-cta="v1-header"
-            className="hidden min-h-[40px] items-center gap-1.5 rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2321] transition hover:bg-[#FAF9F6] sm:inline-flex sm:text-sm"
-          >
-            <Calendar className="h-3.5 w-3.5 text-[#2F4F46]" aria-hidden="true" />
-            Book Consultation
-          </a>
+          {externalBooking ? (
+            <a
+              href={calUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-cal-booking-cta="header"
+              className="hidden min-h-[40px] items-center gap-1.5 rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2321] transition hover:bg-[#FAF9F6] sm:inline-flex sm:text-sm"
+            >
+              <Calendar className="h-3.5 w-3.5 text-[#2F4F46]" aria-hidden="true" />
+              Book Consultation
+            </a>
+          ) : (
+            <Link
+              href={calUrl}
+              data-cal-booking-cta="header"
+              className="hidden min-h-[40px] items-center gap-1.5 rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2321] transition hover:bg-[#FAF9F6] sm:inline-flex sm:text-sm"
+            >
+              <Calendar className="h-3.5 w-3.5 text-[#2F4F46]" aria-hidden="true" />
+              Book Consultation
+            </Link>
+          )}
           <Link
             href="/quote"
             className="inline-flex min-h-[40px] items-center rounded-md px-3.5 py-2 text-xs font-semibold text-white transition hover:opacity-95 sm:px-4 sm:py-2.5 sm:text-sm"
