@@ -66,12 +66,6 @@ export default async function ThankYouPage(props: {
             >
               Return to Home
             </Link>
-            <Link
-              href="/v2"
-              className="inline-flex min-h-[44px] items-center rounded-md border border-[#E5E4DF] bg-[#FAF9F6] px-5 py-2.5 text-sm font-medium text-[#374151] transition hover:bg-[#F0EFEA]"
-            >
-              Explore Version 2 Showcase
-            </Link>
           </div>
         </div>
       </main>

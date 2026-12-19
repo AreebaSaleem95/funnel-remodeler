@@ -15,6 +15,8 @@ interface QuoteRequestFormProps {
   tenantName?: string;
   primaryColor?: string;
   isDemo?: boolean;
+  planSummary?: string;
+  embedded?: boolean;
 }
 
 const STEP_LABELS: Array<{ num: 1 | 2 | 3 | 4; short: string; title: string }> = [
@@ -145,8 +147,10 @@ function parseCityAndState(
 export function QuoteRequestForm({
   tenantSlug,
   tenantName = "Oakline Kitchen & Bath",
-  primaryColor = "#2F4F46",
+  primaryColor = "#231d18",
   isDemo = false,
+  planSummary,
+  embedded = false,
 }: QuoteRequestFormProps) {
   const router = useRouter();
   const submittingRef = useRef(false);
@@ -380,6 +384,12 @@ export function QuoteRequestForm({
     try {
       const searchParams = new URLSearchParams(window.location.search);
       const parsedLocation = parseCityAndState(city, stateCode);
+      const trimmedNotes = projectDescription.trim();
+      const combinedDescription = planSummary
+        ? trimmedNotes
+          ? `${trimmedNotes}\n\n3D Kitchen Plan: ${planSummary}`
+          : `3D Kitchen Plan: ${planSummary}`
+        : trimmedNotes;
       const response = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -395,7 +405,7 @@ export function QuoteRequestForm({
           propertyType,
           budget,
           projectTimeline,
-          projectDescription: projectDescription.trim(),
+          projectDescription: combinedDescription,
           emailConsent,
           whatsappOptIn,
           companyWebsite,
@@ -462,9 +472,18 @@ export function QuoteRequestForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="rounded-xl border border-[#E5E4DF] bg-white p-5 shadow-sm sm:p-8"
+      className={
+        embedded
+          ? "bg-transparent p-0"
+          : "rounded-xl border border-[#E5E4DF] bg-white p-5 shadow-sm sm:p-8"
+      }
       aria-label="Remodeling quote request form"
     >
+      {planSummary && (
+        <div className="mb-5 rounded-xl border border-[#D8C8B2] bg-[#FAF9F6] px-4 py-3 text-xs leading-relaxed text-[#5D5248]">
+          <strong className="text-[#231D18]">Your 3D Plan:</strong> {planSummary}
+        </div>
+      )}
       {/* Anti-spam honeypot */}
       <div className="hidden" aria-hidden="true">
         <label htmlFor="companyWebsite">Company Website</label>

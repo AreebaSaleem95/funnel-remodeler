@@ -35,20 +35,20 @@ export function SiteHeader({ tenant }: SiteHeaderProps) {
         </Link>
 
         <nav className="hidden items-center gap-6 text-sm font-medium text-[#374151] lg:flex" aria-label="Primary">
-          <Link href="/#services" className="transition hover:text-[#2F4F46]">
-            Services
+          <Link href="/#designer" className="transition hover:text-[#2F4F46]">
+            3D Designer
           </Link>
-          <Link href="/#gallery" className="transition hover:text-[#2F4F46]">
-            Projects
+          <Link href="/#estimate" className="transition hover:text-[#2F4F46]">
+            Price Guide
+          </Link>
+          <Link href="/#finishes" className="transition hover:text-[#2F4F46]">
+            Finishes
           </Link>
           <Link href="/#process" className="transition hover:text-[#2F4F46]">
             Process
           </Link>
           <Link href="/#faq" className="transition hover:text-[#2F4F46]">
             FAQ
-          </Link>
-          <Link href="/v2" className="font-semibold text-[#2F4F46] transition hover:opacity-80">
-            Version 2
           </Link>
           <Link href="/admin" className="text-[#5C6662] transition hover:text-[#1C2321]">
             Admin Portal

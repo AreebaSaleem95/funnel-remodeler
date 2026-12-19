@@ -1,10 +1,14 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Oakline Kitchen & Bath | Custom Kitchen & Bathroom Remodeling",
   description:
-    "Thoughtful kitchen and bathroom remodeling for US homeowners. Request a transparent, project-specific remodeling quote and schedule a design consultation.",
+    "Design your kitchen in 3D, see an instant price guide, and request your free in-home design visit. Custom cabinetry, stone countertops, and bathroom remodels.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f1ebe3",
 };
 
 export default function RootLayout({
@@ -13,7 +17,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className="scroll-smooth">
       <body className="min-h-screen bg-[#FAF9F6] text-[#1C2321] antialiased">
         {children}
       </body>

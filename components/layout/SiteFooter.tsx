@@ -25,13 +25,13 @@ export function SiteFooter({ tenant }: SiteFooterProps) {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white">Navigation</p>
           <ul className="mt-4 space-y-2.5 text-sm">
             <li>
-              <Link href="/#services" className="transition hover:text-white">
-                Kitchen &amp; Bath Services
+              <Link href="/#designer" className="transition hover:text-white">
+                3D Kitchen Designer
               </Link>
             </li>
             <li>
-              <Link href="/#gallery" className="transition hover:text-white">
-                Project Gallery
+              <Link href="/#estimate" className="transition hover:text-white">
+                Instant Price Guide
               </Link>
             </li>
             <li>
