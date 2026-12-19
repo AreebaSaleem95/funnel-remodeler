@@ -212,7 +212,9 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
   const [railAtStart, setRailAtStart] = useState(true);
   const [railAtEnd, setRailAtEnd] = useState(false);
 
-  // Scroll refs
+  // Scroll & layout refs
+  const rootRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const storyRef = useRef<HTMLElement>(null);
   const layerRefs = useRef<Array<HTMLImageElement | null>>([]);
   const processSectionRef = useRef<HTMLElement>(null);
@@ -275,6 +277,30 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
     },
     [updateDesign],
   );
+
+  // 0. Measure fixed header height dynamically into --header-h so hero & anchors never overlap on any device
+  useEffect(() => {
+    const header = headerRef.current;
+    const root = rootRef.current;
+    if (!header || !root) return;
+
+    const syncHeaderHeight = () => {
+      const h = Math.ceil(header.getBoundingClientRect().height);
+      if (h > 0) {
+        root.style.setProperty("--header-h", `${h}px`);
+      }
+    };
+
+    syncHeaderHeight();
+    const ro = new ResizeObserver(syncHeaderHeight);
+    ro.observe(header);
+    window.addEventListener("resize", syncHeaderHeight);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", syncHeaderHeight);
+    };
+  }, []);
 
   // 1. Scroll story progress & layer opacity (NaN-guarded)
   useEffect(() => {
@@ -650,7 +676,15 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
   const carouselFinish = FINISHES[carouselIndex];
 
   return (
-    <div className="bg-linen font-sans text-espresso antialiased">
+    <div
+      ref={rootRef}
+      style={
+        {
+          "--header-h": tenant.isDemo ? "6.75rem" : "4.75rem",
+        } as React.CSSProperties
+      }
+      className="bg-linen font-sans text-espresso antialiased"
+    >
       <a
         href="#main"
         className="sr-only z-60 rounded-lg bg-espresso px-4 py-2.5 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -660,55 +694,59 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
 
       {/* Header: transparent over the scroll story, solid after it */}
       <header
+        ref={headerRef}
         data-header
         data-solid={headerSolid ? "" : undefined}
-        className="group/header fixed inset-x-0 top-0 z-40 text-white transition-colors duration-300 data-solid:bg-linen/95 data-solid:text-espresso data-solid:shadow-[0_1px_0_var(--color-line)] data-solid:backdrop-blur-md"
+        className="group/header fixed inset-x-0 top-0 z-40 pt-[env(safe-area-inset-top)] text-white transition-colors duration-300 data-solid:bg-linen/95 data-solid:text-espresso data-solid:shadow-[0_1px_0_var(--color-line)] data-solid:backdrop-blur-md"
       >
         {tenant.isDemo && (
-          <div className="bg-espresso/95 px-4 py-1.5 text-center text-xs tracking-wide text-travertine">
-            DEMO SHOWCASE — {tenant.name} is a fictional remodeling contractor built by Eta Logics.
+          <div className="bg-espresso/95 px-4 py-1 text-center text-[11px] leading-snug tracking-wide text-travertine sm:py-1.5 sm:text-xs">
+            DEMO SHOWCASE · {tenant.name} (fictional contractor by Eta Logics)
           </div>
         )}
-        <div className="mx-auto flex max-w-screen-2xl items-center gap-5 px-page py-4">
-          <a href="#top" className="flex items-center gap-2.5 font-serif text-2xl leading-none no-underline">
+        <div className="mx-auto flex max-w-screen-2xl items-center gap-4 px-page py-3 sm:gap-5 sm:py-3.5">
+          <a
+            href="#top"
+            className="flex shrink-0 items-center gap-2.5 font-serif text-2xl leading-none whitespace-nowrap no-underline"
+          >
             <span
               aria-hidden="true"
-              className="h-6 w-5 rounded-t-[10px] rounded-b-[2px] border-[1.5px] border-current"
+              className="h-6 w-5 shrink-0 rounded-t-[10px] rounded-b-[2px] border-[1.5px] border-current"
             />
             Oakline
           </a>
 
           <nav aria-label="Main" className="ml-auto hidden lg:block">
-            <ul className="flex gap-7 text-sm font-medium">
+            <ul className="flex items-center gap-6 text-sm font-medium xl:gap-7">
               <li>
-                <a className="nav-link" href="#designer">
+                <a className="nav-link whitespace-nowrap" href="#designer">
                   3D designer
                 </a>
               </li>
               <li>
-                <a className="nav-link" href="#estimate">
+                <a className="nav-link whitespace-nowrap" href="#estimate">
                   Price guide
                 </a>
               </li>
               <li>
-                <a className="nav-link" href="#finishes">
+                <a className="nav-link whitespace-nowrap" href="#finishes">
                   Finishes
                 </a>
               </li>
               <li>
-                <a className="nav-link" href="#process">
+                <a className="nav-link whitespace-nowrap" href="#process">
                   Process
                 </a>
               </li>
               <li>
-                <a className="nav-link" href="#faq">
+                <a className="nav-link whitespace-nowrap" href="#faq">
                   FAQ
                 </a>
               </li>
             </ul>
           </nav>
 
-          <a href={telHref} className="hidden text-sm font-medium xl:inline">
+          <a href={telHref} className="hidden shrink-0 text-sm font-medium whitespace-nowrap xl:inline">
             {tenant.phone}
           </a>
 
@@ -718,7 +756,7 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
               target="_blank"
               rel="noopener noreferrer"
               data-cal-booking-cta="header"
-              className="hidden text-sm font-medium underline-offset-4 hover:underline md:inline"
+              className="hidden shrink-0 text-sm font-medium whitespace-nowrap underline-offset-4 hover:underline md:inline"
             >
               Book visit
             </a>
@@ -726,7 +764,7 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
             <Link
               href={calBookingUrl}
               data-cal-booking-cta="header"
-              className="hidden text-sm font-medium underline-offset-4 hover:underline md:inline"
+              className="hidden shrink-0 text-sm font-medium whitespace-nowrap underline-offset-4 hover:underline md:inline"
             >
               Book visit
             </Link>
@@ -736,7 +774,7 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
             type="button"
             onClick={() => openQuoteModal(false)}
             data-open-quote
-            className="btn btn-primary ml-auto hidden sm:inline-flex lg:ml-0"
+            className="btn btn-primary ml-auto hidden shrink-0 sm:inline-flex lg:ml-0"
           >
             Get a quote
           </button>
@@ -745,7 +783,7 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
             type="button"
             onClick={() => menuDialogRef.current?.showModal()}
             data-open-menu
-            className="btn btn-icon ml-auto sm:ml-0 lg:hidden"
+            className="btn btn-icon ml-auto shrink-0 sm:ml-0 lg:hidden"
             aria-haspopup="dialog"
             aria-controls="menu"
           >
@@ -1955,7 +1993,7 @@ export function OaklineLanding({ tenant }: OaklineLandingProps) {
         data-dock
         data-shown={showDock ? "" : undefined}
         inert={!showDock}
-        className="fixed inset-x-0 bottom-4 z-30 flex translate-y-24 justify-center opacity-0 transition duration-300 data-shown:translate-y-0 data-shown:opacity-100"
+        className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex translate-y-24 justify-center opacity-0 transition duration-300 data-shown:translate-y-0 data-shown:opacity-100"
       >
         <div className="flex items-center gap-2 rounded-full bg-espresso/95 p-1.5 shadow-xl backdrop-blur">
           <a href="#estimate" className="btn btn-icon-light" aria-label="Price guide">

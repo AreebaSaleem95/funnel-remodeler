@@ -574,7 +574,7 @@ export function BookingCalendarClient({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Jordan Bennett"
-                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base text-espresso focus:border-espresso focus:outline-none sm:text-sm"
               />
               {fieldErrors.fullName?.[0] && (
                 <p className="mt-1 text-xs text-red-700">{fieldErrors.fullName[0]}</p>
@@ -594,7 +594,7 @@ export function BookingCalendarClient({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="(512) 555-0194"
-                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base text-espresso focus:border-espresso focus:outline-none sm:text-sm"
               />
               {fieldErrors.phone?.[0] && (
                 <p className="mt-1 text-xs text-red-700">{fieldErrors.phone[0]}</p>
@@ -616,7 +616,7 @@ export function BookingCalendarClient({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base text-espresso focus:border-espresso focus:outline-none sm:text-sm"
               />
               {fieldErrors.email?.[0] && (
                 <p className="mt-1 text-xs text-red-700">{fieldErrors.email[0]}</p>
@@ -636,7 +636,7 @@ export function BookingCalendarClient({
                     e.target.value as "kitchen" | "bathroom" | "full_home" | "other",
                   )
                 }
-                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base text-espresso focus:border-espresso focus:outline-none sm:text-sm"
               >
                 <option value="kitchen">Kitchen Remodeling</option>
                 <option value="bathroom">Bathroom Remodeling</option>
@@ -659,7 +659,7 @@ export function BookingCalendarClient({
               value={streetAddress}
               onChange={(e) => setStreetAddress(e.target.value)}
               placeholder="1420 Barton Springs Rd, Austin, TX 78704"
-              className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base text-espresso focus:border-espresso focus:outline-none sm:text-sm"
             />
             <p className="mt-1 text-xs text-ink-soft">
               Used only so our designer knows where to arrive for your in-home visit.
@@ -680,7 +680,7 @@ export function BookingCalendarClient({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Gate code, parking tip, or finishes you'd like us to bring"
-              className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-espresso focus:border-espresso focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base text-espresso focus:border-espresso focus:outline-none sm:text-sm"
             />
           </div>
 

@@ -71,7 +71,7 @@ export function AdminLoginForm() {
               placeholder="admin@oaklinekitchenbath.example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 w-full rounded-md border border-[#D4D4CE] px-3.5 py-2.5 text-sm text-[#1C2321] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20"
+              className="mt-1.5 w-full rounded-md border border-[#D4D4CE] px-3.5 py-2.5 text-base text-[#1C2321] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20 sm:text-sm"
             />
           </div>
 
@@ -87,7 +87,7 @@ export function AdminLoginForm() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-md border border-[#D4D4CE] px-3.5 py-2.5 text-sm text-[#1C2321] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20"
+              className="mt-1.5 w-full rounded-md border border-[#D4D4CE] px-3.5 py-2.5 text-base text-[#1C2321] focus:border-[#2F4F46] focus:outline-none focus:ring-2 focus:ring-[#2F4F46]/20 sm:text-sm"
             />
           </div>
 

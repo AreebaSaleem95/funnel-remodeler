@@ -298,4 +298,86 @@ test.describe("Oakline Kitchen & Bath Automated Quote Funnel E2E (Unified V2)", 
 
     await context.close();
   });
+
+  test("Multi-device responsive layout audit (iPhone SE, iPhone, iPad, MacBook 13/14, Desktop 1080p): zero overflow, zero header overlap, zero button wrap, 16px touch inputs", async ({
+    browser,
+  }) => {
+    const viewports = [
+      { name: "mobile-se-375", width: 375, height: 667, touch: true },
+      { name: "mobile-iphone-390", width: 390, height: 844, touch: true },
+      { name: "tablet-ipad-768", width: 768, height: 1024, touch: true },
+      { name: "mac-13-1280", width: 1280, height: 800, touch: false },
+      { name: "mac-14-1440", width: 1440, height: 900, touch: false },
+      { name: "desktop-1920", width: 1920, height: 1080, touch: false },
+    ];
+    const routes = ["/", "/book", "/quote", "/thank-you"];
+
+    for (const vp of viewports) {
+      const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+      const page = await context.newPage();
+
+      for (const route of routes) {
+        await page.goto(route, { waitUntil: "networkidle" });
+        const check = await page.evaluate((isTouchViewport) => {
+          const overflow = document.documentElement.scrollWidth - window.innerWidth;
+          const header = document.querySelector("header");
+          const headerRect = header ? header.getBoundingClientRect() : null;
+          const storyFrame = document.querySelector("[data-story-frame]");
+          const frameRect = storyFrame ? storyFrame.getBoundingClientRect() : null;
+          const storyChapters = document.querySelector("[data-chapters]");
+          const chaptersRect = storyChapters ? storyChapters.getBoundingClientRect() : null;
+
+          const headerControls = Array.from(document.querySelectorAll("header a, header button"))
+            .filter((el) => (el as HTMLElement).offsetParent !== null)
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              return {
+                text: (el.textContent || "").trim(),
+                height: Math.round(r.height),
+                right: Math.round(r.right),
+              };
+            });
+
+          const smallInputs = isTouchViewport
+            ? Array.from(document.querySelectorAll("input, select, textarea"))
+                .filter((el) => {
+                  const htmlEl = el as HTMLInputElement;
+                  return (
+                    htmlEl.offsetParent !== null &&
+                    !["checkbox", "radio", "range", "hidden"].includes(htmlEl.type)
+                  );
+                })
+                .map((el) => parseFloat(getComputedStyle(el).fontSize))
+                .filter((fs) => fs < 16).length
+            : 0;
+
+          return {
+            overflow,
+            frameOverlapHeader:
+              Boolean(headerRect && frameRect && window.innerWidth < 768) &&
+              (frameRect?.top ?? 999) < (headerRect?.bottom ?? 0),
+            chaptersOverlapHeader:
+              Boolean(headerRect && chaptersRect) &&
+              (chaptersRect?.top ?? 999) < (headerRect?.bottom ?? 0),
+            wrappedHeaderItems: headerControls
+              .filter((c) => c.height > 50)
+              .map((c) => `${c.text} (${c.height}px)`),
+            clippedHeaderItems: headerControls
+              .filter((c) => c.right > window.innerWidth + 1)
+              .map((c) => c.text),
+            smallInputs,
+          };
+        }, vp.touch);
+
+        expect(check.overflow, `${vp.name} ${route} horizontal overflow`).toBeLessThanOrEqual(2);
+        expect(check.frameOverlapHeader, `${vp.name} ${route} hero frame overlapped header`).toBe(false);
+        expect(check.chaptersOverlapHeader, `${vp.name} ${route} story chapter overlapped header`).toBe(false);
+        expect(check.wrappedHeaderItems, `${vp.name} ${route} wrapped header controls`).toEqual([]);
+        expect(check.clippedHeaderItems, `${vp.name} ${route} clipped header controls`).toEqual([]);
+        expect(check.smallInputs, `${vp.name} ${route} sub-16px inputs causing iOS zoom`).toBe(0);
+      }
+
+      await context.close();
+    }
+  });
 });

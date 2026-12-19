@@ -47,29 +47,29 @@ export default async function QuotePage() {
   const externalBooking = isExternalBookingUrl(calBookingUrl);
 
   return (
-    <div className="flex min-h-screen flex-col">
+      <div className="flex min-h-screen flex-col bg-linen text-espresso">
       <SiteHeader tenant={tenant} />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid gap-8 lg:grid-cols-12">
+      <main className="mx-auto w-full max-w-screen-xl flex-1 px-page py-10 sm:py-14">
+        <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#2F4F46]">
+            <p className="kicker text-clay">
               {tenant.name} · Free Offer
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#1C2321]">
+            <h1 className="mt-2 font-serif text-4xl leading-tight text-espresso sm:text-5xl">
               Book Your Free In-Home Design Visit
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-[#4B5563]">
+            <p className="mt-3 text-base leading-relaxed text-ink-soft">
               Complete our quick 4-step project form to receive a tailored remodeling estimate and
               schedule your free in-home design visit.
             </p>
 
-            <div className="mt-6 rounded-xl border border-[#DCE5E1] bg-[#EEF3F1]/60 p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2F4F46]">
+            <div className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-sm">
+              <p className="kicker text-clay">
                 Let&apos;s Discuss Your Remodeling Project
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#4B5563]">
-                Prefer to speak with an estimator right away? Choose a convenient time from our
-                calendar.
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+                Prefer to speak with an estimator right away? Choose a convenient date and time on
+                our live calendar.
               </p>
               {externalBooking ? (
                 <a
@@ -77,9 +77,9 @@ export default async function QuotePage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   data-cal-booking-cta="quote-sidebar"
-                  className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#2F4F46] bg-white px-3.5 py-2 text-xs font-semibold text-[#2F4F46] transition hover:bg-[#FAF9F6]"
+                  className="btn btn-outline mt-4 min-h-[42px] px-4 text-xs sm:text-sm"
                 >
-                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Calendar className="h-3.5 w-3.5 text-clay" aria-hidden="true" />
                   Book a Free Consultation
                   <ExternalLink className="h-3 w-3 opacity-80" aria-hidden="true" />
                 </a>
@@ -87,29 +87,30 @@ export default async function QuotePage() {
                 <Link
                   href={calBookingUrl}
                   data-cal-booking-cta="quote-sidebar"
-                  className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#2F4F46] bg-white px-3.5 py-2 text-xs font-semibold text-[#2F4F46] transition hover:bg-[#FAF9F6]"
+                  className="btn btn-outline mt-4 min-h-[42px] px-4 text-xs sm:text-sm"
                 >
-                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Calendar className="h-3.5 w-3.5 text-clay" aria-hidden="true" />
                   Book a Free Consultation
                 </Link>
               )}
             </div>
 
             <div className="mt-6 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2F4F46]">
-                Homeowner Reviews {tenant.isDemo ? "(Demo Samples)" : ""}
+              <p className="kicker text-clay">
+                Homeowner Reviews {tenant.isDemo ? "· Demo Samples" : ""}
               </p>
               {FORM_REVIEWS.map((review) => (
                 <blockquote
                   key={review.author}
-                  className="rounded-xl border border-[#E5E4DF] bg-white p-4 shadow-sm"
+                  className="rounded-2xl border border-line bg-white p-4 shadow-sm"
                 >
-                  <p className="text-xs font-semibold text-amber-600">★★★★★ 5.0</p>
-                  <p className="mt-1 text-sm leading-relaxed text-[#1C2321]">
+                  <p className="text-xs font-semibold text-clay">★★★★★ 5.0</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-espresso">
                     &ldquo;{review.quote}&rdquo;
                   </p>
-                  <footer className="mt-2 text-xs text-[#5C6662]">
-                    <strong>{review.author}</strong> · {review.project}
+                  <footer className="mt-2 text-xs text-ink-soft">
+                    <strong className="font-medium text-espresso">{review.author}</strong> ·{" "}
+                    {review.project}
                   </footer>
                 </blockquote>
               ))}
@@ -120,7 +121,7 @@ export default async function QuotePage() {
             <QuoteRequestForm
               tenantSlug={tenant.slug}
               tenantName={tenant.name}
-              primaryColor={tenant.primaryColor}
+              primaryColor="#231d18"
               isDemo={tenant.isDemo}
             />
           </div>

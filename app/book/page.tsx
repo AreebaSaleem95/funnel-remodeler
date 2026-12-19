@@ -42,7 +42,7 @@ export default async function BookConsultationPage(props: {
     <div className="flex min-h-screen flex-col bg-linen text-espresso">
       <SiteHeader tenant={tenant} />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <main className="mx-auto w-full max-w-screen-2xl flex-1 px-page py-10 sm:py-14">
         <div className="max-w-2xl">
           <p className="kicker text-clay">Free In-Home Design Visit</p>
           <h1 className="mt-2 font-serif text-4xl leading-tight text-espresso sm:text-5xl">

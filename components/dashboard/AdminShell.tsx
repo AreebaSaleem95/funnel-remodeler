@@ -27,23 +27,26 @@ export function AdminShell({
 
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
-      <header className="border-b border-[#E5E4DF] bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4">
-            <Link href="/admin" className="flex items-center gap-2.5 text-[#1C2321]">
-              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#2F4F46] text-xs font-semibold text-white">
-                OK
+      <header className="sticky top-0 z-30 border-b border-[#E5E4DF] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3.5 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/admin" className="flex items-center gap-2.5 text-[#1C2321] whitespace-nowrap">
+              <span
+                aria-hidden="true"
+                className="h-6 w-5 shrink-0 rounded-t-[10px] rounded-b-[2px] border-[1.5px] border-[#231d18]"
+              />
+              <span className="font-serif text-xl leading-none tracking-tight text-[#231d18]">
+                {tenantName}
               </span>
-              <span className="font-semibold tracking-tight">{tenantName}</span>
             </Link>
             {isDemo && (
-              <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                DEMO DATA — SIMULATION MODE
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-amber-900">
+                DEMO · SIMULATION
               </span>
             )}
           </div>
 
-          <nav className="flex items-center gap-5 text-sm font-medium">
+          <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium">
             <Link
               href="/admin"
               className={

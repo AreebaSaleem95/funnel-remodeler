@@ -1,5 +1,8 @@
+"use client";
+
+import { useRef } from "react";
 import Link from "next/link";
-import { Calendar } from "lucide-react";
+import { Calendar, Menu, X } from "lucide-react";
 import { isExternalBookingUrl, resolveConsultationBookingUrl } from "@/lib/booking-url";
 import type { PublicTenantConfig } from "@/lib/tenant/resolver";
 
@@ -7,86 +10,178 @@ interface SiteHeaderProps {
   tenant: PublicTenantConfig;
 }
 
+const NAV_LINKS = [
+  { href: "/#designer", label: "3D Designer" },
+  { href: "/#estimate", label: "Price Guide" },
+  { href: "/#finishes", label: "Finishes" },
+  { href: "/#process", label: "Process" },
+  { href: "/#faq", label: "FAQ" },
+  { href: "/admin", label: "Admin" },
+];
+
 export function SiteHeader({ tenant }: SiteHeaderProps) {
   const calUrl = resolveConsultationBookingUrl(tenant.bookingUrl);
   const externalBooking = isExternalBookingUrl(calUrl);
+  const menuDialogRef = useRef<HTMLDialogElement>(null);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E5E4DF] bg-white/95 backdrop-blur">
-      {tenant.isDemo && (
-        <div className="bg-[#1C2321] px-4 py-1.5 text-center text-xs tracking-wide text-[#D7E2DE]">
-          DEMO SHOWCASE — {tenant.name} is a fictional remodeling contractor built by Eta Logics. All sample emails run safely in simulation mode.
-        </div>
-      )}
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2.5 text-[#1C2321]">
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-sm font-semibold tracking-tight text-white"
-            style={{ backgroundColor: tenant.primaryColor }}
-            aria-hidden="true"
-          >
-            OK
-          </span>
-          <span className="flex flex-col leading-tight">
-            <span className="text-sm font-semibold tracking-tight sm:text-base">{tenant.name}</span>
-            <span className="text-[10px] uppercase tracking-[0.14em] text-[#5C6662] sm:text-[11px]">
-              Kitchen &amp; Bath Remodeling
-            </span>
-          </span>
-        </Link>
+    <>
+      <header className="sticky top-0 z-40 border-b border-line bg-linen/95 pt-[env(safe-area-inset-top)] text-espresso backdrop-blur-md">
+        {tenant.isDemo && (
+          <div className="bg-espresso px-4 py-1 text-center text-[11px] leading-snug tracking-wide text-travertine sm:py-1.5 sm:text-xs">
+            DEMO SHOWCASE · {tenant.name} (fictional contractor by Eta Logics)
+          </div>
+        )}
 
-        <nav className="hidden items-center gap-6 text-sm font-medium text-[#374151] lg:flex" aria-label="Primary">
-          <Link href="/#designer" className="transition hover:text-[#2F4F46]">
-            3D Designer
-          </Link>
-          <Link href="/#estimate" className="transition hover:text-[#2F4F46]">
-            Price Guide
-          </Link>
-          <Link href="/#finishes" className="transition hover:text-[#2F4F46]">
-            Finishes
-          </Link>
-          <Link href="/#process" className="transition hover:text-[#2F4F46]">
-            Process
-          </Link>
-          <Link href="/#faq" className="transition hover:text-[#2F4F46]">
-            FAQ
-          </Link>
-          <Link href="/admin" className="text-[#5C6662] transition hover:text-[#1C2321]">
-            Admin Portal
-          </Link>
-        </nav>
-
-        <div className="flex items-center gap-2 sm:gap-3">
-          {externalBooking ? (
-            <a
-              href={calUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-cal-booking-cta="header"
-              className="hidden min-h-[40px] items-center gap-1.5 rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2321] transition hover:bg-[#FAF9F6] sm:inline-flex sm:text-sm"
-            >
-              <Calendar className="h-3.5 w-3.5 text-[#2F4F46]" aria-hidden="true" />
-              Book Consultation
-            </a>
-          ) : (
-            <Link
-              href={calUrl}
-              data-cal-booking-cta="header"
-              className="hidden min-h-[40px] items-center gap-1.5 rounded-md border border-[#D4D4CE] bg-white px-3.5 py-2 text-xs font-semibold text-[#1C2321] transition hover:bg-[#FAF9F6] sm:inline-flex sm:text-sm"
-            >
-              <Calendar className="h-3.5 w-3.5 text-[#2F4F46]" aria-hidden="true" />
-              Book Consultation
-            </Link>
-          )}
+        <div className="mx-auto flex max-w-screen-2xl items-center gap-4 px-page py-3 sm:gap-5 sm:py-3.5">
           <Link
-            href="/quote"
-            className="inline-flex min-h-[40px] items-center rounded-md px-3.5 py-2 text-xs font-semibold text-white transition hover:opacity-95 sm:px-4 sm:py-2.5 sm:text-sm"
-            style={{ backgroundColor: tenant.primaryColor }}
+            href="/"
+            className="flex shrink-0 items-center gap-2.5 font-serif text-2xl leading-none text-espresso whitespace-nowrap no-underline"
           >
-            Get a Free Quote
+            <span
+              aria-hidden="true"
+              className="h-6 w-5 shrink-0 rounded-t-[10px] rounded-b-[2px] border-[1.5px] border-current"
+            />
+            <span>Oakline</span>
           </Link>
+
+          <nav
+            className="ml-auto hidden items-center gap-5 text-sm font-medium text-ink-soft lg:flex xl:gap-6"
+            aria-label="Primary"
+          >
+            {NAV_LINKS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="whitespace-nowrap transition hover:text-espresso"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5 lg:ml-4">
+            {externalBooking ? (
+              <a
+                href={calUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-cal-booking-cta="header"
+                className="btn btn-outline hidden min-h-[40px] px-4 text-xs sm:inline-flex sm:text-sm"
+              >
+                <Calendar className="h-3.5 w-3.5 text-clay" aria-hidden="true" />
+                Book Visit
+              </a>
+            ) : (
+              <Link
+                href={calUrl}
+                data-cal-booking-cta="header"
+                className="btn btn-outline hidden min-h-[40px] px-4 text-xs sm:inline-flex sm:text-sm"
+              >
+                <Calendar className="h-3.5 w-3.5 text-clay" aria-hidden="true" />
+                Book Visit
+              </Link>
+            )}
+
+            <Link
+              href="/quote"
+              className="btn btn-primary min-h-[40px] px-4 text-xs sm:px-5 sm:text-sm"
+            >
+              Get a Quote
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => menuDialogRef.current?.showModal()}
+              aria-label="Open navigation menu"
+              aria-haspopup="dialog"
+              aria-controls="site-mobile-menu"
+              className="btn btn-icon-dark size-10 shrink-0 lg:hidden"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      <dialog
+        id="site-mobile-menu"
+        ref={menuDialogRef}
+        aria-label="Navigation menu"
+        onClick={(e) => {
+          if (e.target === menuDialogRef.current) menuDialogRef.current.close();
+        }}
+        className="dialog-panel m-0 ml-auto h-dvh max-h-none w-full max-w-sm bg-linen p-0 text-espresso"
+      >
+        <div className="flex h-full flex-col p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-between">
+            <Link
+              href="/"
+              onClick={() => menuDialogRef.current?.close()}
+              className="flex items-center gap-2.5 font-serif text-2xl leading-none text-espresso no-underline"
+            >
+              <span
+                aria-hidden="true"
+                className="h-6 w-5 rounded-t-[10px] rounded-b-[2px] border-[1.5px] border-current"
+              />
+              Oakline
+            </Link>
+            <button
+              type="button"
+              onClick={() => menuDialogRef.current?.close()}
+              aria-label="Close navigation menu"
+              className="btn btn-icon-dark"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <nav aria-label="Mobile navigation" className="mt-8">
+            <ul className="grid gap-1 font-serif text-3xl">
+              {NAV_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={() => menuDialogRef.current?.close()}
+                    className="menu-link"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="mt-auto grid gap-3">
+            <Link
+              href="/quote"
+              onClick={() => menuDialogRef.current?.close()}
+              className="btn btn-primary w-full"
+            >
+              Get a Quote
+            </Link>
+            {externalBooking ? (
+              <a
+                href={calUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => menuDialogRef.current?.close()}
+                className="btn btn-outline w-full"
+              >
+                Book Free Design Visit
+              </a>
+            ) : (
+              <Link
+                href={calUrl}
+                onClick={() => menuDialogRef.current?.close()}
+                className="btn btn-outline w-full"
+              >
+                Book Free Design Visit
+              </Link>
+            )}
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }

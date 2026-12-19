@@ -70,6 +70,8 @@
 
 html {
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
 }
 
 body {
@@ -77,6 +79,20 @@ body {
   color: var(--ink-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+section[id] {
+  scroll-margin-top: calc(var(--header-h, 5.5rem) + 1rem);
+}
+
+@media (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 @layer base {
@@ -89,6 +105,7 @@ body {
   }
   dialog::backdrop {
     background: rgb(35 29 24 / 0.55);
+    -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
   }
 }
@@ -156,38 +173,39 @@ body {
     @apply block py-2 no-underline hover:text-clay;
   }
 
-  /* Scroll story. On phones the room sits in a framed 4:3 picture so it is not cropped
-     to a tall strip; from md up it fills the screen. */
+  /* Scroll story. On phones the room sits in a framed 4:3 picture below the fixed header
+     so it is never overlapped or cropped to a tall strip; from md up it fills the screen. */
   .story-frame {
-    --frame-ratio: 0.75;
+    --frame-ratio: 0.72;
     position: absolute;
     inset-inline: var(--spacing-page);
-    top: 4.75rem;
+    top: calc(var(--header-h, 5rem) + 0.75rem);
     aspect-ratio: 4 / 3;
     overflow: hidden;
     border-radius: 1.5rem;
   }
   .story-content {
-    --frame-ratio: 0.75;
-    padding-top: calc(4.75rem + (100vw - 2 * var(--spacing-page)) * var(--frame-ratio) + 1.25rem);
+    --frame-ratio: 0.72;
+    padding-top: calc(var(--header-h, 5rem) + 0.75rem + (100vw - 2 * var(--spacing-page)) * var(--frame-ratio) + 1rem);
   }
-  @media (max-height: 700px) {
+  @media (max-height: 740px) and (max-width: 47.99rem) {
     .story-frame {
-      --frame-ratio: 0.5625;
+      --frame-ratio: 0.54;
       aspect-ratio: 16 / 9;
     }
     .story-content {
-      --frame-ratio: 0.5625;
+      --frame-ratio: 0.54;
     }
   }
   @media (min-width: 48rem) {
     .story-frame {
       inset: 0;
+      top: 0;
       aspect-ratio: auto;
       border-radius: 0;
     }
     .story-content {
-      padding-top: 6rem;
+      padding-top: calc(var(--header-h, 5.5rem) + 1.25rem);
     }
   }
   .story-layer {
@@ -195,6 +213,7 @@ body {
   }
   .glass {
     @apply rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-md;
+    -webkit-backdrop-filter: blur(12px);
   }
   .chapter {
     @apply col-start-1 row-start-1 translate-y-2 opacity-0 transition duration-500 aria-[current=step]:translate-y-0 aria-[current=step]:opacity-100;
@@ -334,6 +353,7 @@ body {
 
   .dialog-panel {
     @apply text-espresso shadow-2xl;
+    overscroll-behavior: contain;
   }
   .dialog-panel[open] {
     animation: dialog-in 0.25s ease-out;
